@@ -113,8 +113,18 @@ One line each; the linked doc has the detail. History is in git.
   notes").
 - **Updates from the dashboard** — the server from GitHub, then the gates from
   the server, since rally WiFi is closed. Never automatic, tagged releases
-  only. Built for the laptop server, Pi gates and ESP32 gates. Left: the server on
-  a Pi, then removing Docker and Postgres (`updates.md` "Getting there").
+  only. Built for the server (laptop and Pi), Pi gates and ESP32 gates. Left:
+  removing Docker and Postgres after a trial event on a real Pi (`updates.md`
+  "Getting there").
+- **Windows installer** — next, best before the first
+  release with updates, so the last download by hand is the installation. One
+  `Setup.exe` (Inno Setup) for the logged-in user, no admin rights: a fixed
+  program folder, Start menu entry, optional desktop icon, uninstall that keeps
+  the events. It brings only the launcher and the first version; updates keep
+  coming from the event list, and the `.zip` stays because they download it. A
+  release that needs a newer launcher (`minLauncher`) then links to the new
+  setup. Windows only; it doesn't remove the "unknown publisher" warning, which
+  takes a code-signing certificate.
 - **Gate supply voltage** — optional `supplyVoltage` + `supplyWarnBelow` in
   the heartbeat, the dashboard compares. The threshold lives on the gate
   (gate-config), since the battery is gate hardware like `BEAM_EDGE` — no

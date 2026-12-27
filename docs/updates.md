@@ -3,9 +3,9 @@
 How the server, Pi gates and ESP32 gates get a new version without a terminal,
 an SD card or a USB cable.
 
-**Built: steps 1 to 4** of "Getting there": the release, the laptop server, Pi
-gates and ESP32 gates. Still concept: "Server on a Pi" (of which starting and
-setting up without a screen exist) and removing Docker and Postgres. No release
+**Built: steps 1 to 5** of "Getting there": the release, the laptop server, Pi
+gates, ESP32 gates and the server on a Pi. Left: removing Docker and Postgres,
+which waits for a trial event on a real Pi. No release
 can be made before the keys exist ("Signing keys"), and what no test can show is in
 "To be tried on hardware first".
 
@@ -24,7 +24,7 @@ is always safe: nothing updates by itself.
 
 | What could go wrong | Why it doesn't |
 |---|---|
-| An update in the middle of a rally | The server updates only in the lobby, and not while the last opened event is *Running*. Gates update only while no stage is active |
+| An update in the middle of a rally | The server updates only in the lobby (without a screen: under Setup, with no stage active), and not while the last opened event is *Running*. Gates update only while no stage is active |
 | Gates have no internet at the track | The server's package contains the gate software of the same version |
 | Gate and server versions mixed up | One version number for everything. A gate only ever goes to the server's version |
 | A gate goes backwards at another club's older server | Never offered, and the gate refuses. Hardware says "newer than this server" instead |
@@ -169,7 +169,8 @@ remember: a running rally blocks the update.
 ### Going back
 
 The lobby offers **Back to 0.4.0** while that version is still there. Events
-opened since then need their copy, and the confirmation lists them. A bad
+opened since then need their copy: the confirmation lists them, and opening one
+offers **Open the copy**. A bad
 release is withdrawn by marking it as a pre-release on GitHub: it is no longer
 offered to anyone.
 
@@ -314,18 +315,21 @@ boot and after a crash, systemd does as well. In return the Pi updates exactly
 like the laptop and gets what it lacks today: *New event*, *Open*, *Import*,
 *Download* and the backup after every stage.
 
-What the Pi needs that the laptop doesn't:
+Built; how it is set up is in `deployment-modes.md` "On a Raspberry Pi". What it
+has that the laptop doesn't:
 
-- a package for Linux arm64 (one more runner in `standalone.yml`), and
-  `install-server-pi.sh` reduced to unpacking it and writing one systemd unit;
-- **a start without the lobby:** `start.js` always asks for it on its first
-  start, but after a power cut the Pi has to go straight back into its event;
+- a package for Linux arm64, and an installer that unpacks it and writes one
+  systemd unit;
+- **a start without the lobby** (`NO_SCREEN=1`): after a power cut the Pi goes
+  straight back into its event;
 - the update button under Setup as well, since nobody passes the lobby there.
   It restarts into the lobby for the check and then opens the event again;
-- **the organiser's setup QR code in the lobby too.** Today only a server with an
-  open event logs it. A new Pi has no event and no browser of its own, so without
-  this nobody could log in to create the first one;
-- `reset-admin` in the package.
+- **the organiser's setup QR code in the lobby too:** a new Pi has no event and no
+  browser of its own, so without it nobody could log in to create the first one;
+- `rally-gate-reset-admin`.
+
+The unit and the launcher come only from the installer, as on the laptop from a
+new download.
 
 What goes, in one commit, **only after the package has run a trial event on a
 real Pi** (on the bench), power cut included:
