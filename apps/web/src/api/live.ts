@@ -6,6 +6,7 @@ import type {
 } from '@rally-gate/shared';
 import { notifyError } from '@rally-gate/ui';
 import { onMounted, onUnmounted, ref } from 'vue';
+import { keepConnected } from '../live-connection';
 import { API_BASE } from './client';
 import type { DetectionEventRecord } from './events';
 import type { Gate } from './gates';
@@ -55,35 +56,42 @@ export const liveStatus = ref<'connecting' | 'live' | 'offline' | null>(null);
  * One EventSource per page, whatever it listens to — see the server's
  * LiveController for why a stream per kind freezes the dashboard.
  *
- * `onOpen` fires on the first connect and on every automatic reconnect, i.e.
- * exactly when events may have been missed, so it is where a page refetches.
- * Every stream also keeps the rally's status current for the app bar.
+ * `onOpen` fires on the first connect and on every reconnect, i.e. exactly
+ * when events may have been missed, so it is where a page refetches. Every
+ * stream also keeps the rally's status current for the app bar.
+ *
+ * Returns the function that closes it.
  */
 export function openLiveStream(
   handlers: LiveHandlers,
   onOpen: () => unknown,
-): EventSource {
-  const source = new EventSource(`${API_BASE}/live`);
+): () => void {
   liveStatus.value = 'connecting';
-  source.onopen = () => {
-    liveStatus.value = 'live';
-    reported(fetchRallyInfo)(undefined);
-    reported(onOpen)(undefined);
+  const close = keepConnected(
+    () => {
+      const source = new EventSource(`${API_BASE}/live`);
+      for (const [type, handler] of Object.entries({
+        rally: applyRallyInfo,
+        ...handlers,
+      })) {
+        const report = reported(handler as (data: unknown) => unknown);
+        source.addEventListener(type, (e) =>
+          report(JSON.parse((e as MessageEvent).data)),
+        );
+      }
+      return source;
+    },
+    () => {
+      liveStatus.value = 'live';
+      reported(fetchRallyInfo)(undefined);
+      reported(onOpen)(undefined);
+    },
+    () => (liveStatus.value = 'offline'),
+  );
+  return () => {
+    close();
+    liveStatus.value = null;
   };
-  // EventSource reconnects by itself; this is the gap until it does.
-  source.onerror = () => {
-    liveStatus.value = 'offline';
-  };
-  for (const [type, handler] of Object.entries({
-    rally: applyRallyInfo,
-    ...handlers,
-  })) {
-    const report = reported(handler as (data: unknown) => unknown);
-    source.addEventListener(type, (e) =>
-      report(JSON.parse((e as MessageEvent).data)),
-    );
-  }
-  return source;
 }
 
 /** Applies a pushed item to a loaded list: replaced where `key` matches,
@@ -100,19 +108,14 @@ export function upsert<T>(
   else list.push(item);
 }
 
-export function closeLiveStream(source: EventSource): void {
-  source.close();
-  liveStatus.value = null;
-}
-
 /** `openLiveStream` for as long as the page is up. */
 export function useLiveStream(
   handlers: LiveHandlers,
   onOpen: () => unknown,
 ): void {
-  let source: EventSource;
-  onMounted(() => (source = openLiveStream(handlers, onOpen)));
-  onUnmounted(() => closeLiveStream(source));
+  let close: () => void;
+  onMounted(() => (close = openLiveStream(handlers, onOpen)));
+  onUnmounted(() => close());
 }
 
 /** For a page of results, small enough to refetch on anything that moves them. */

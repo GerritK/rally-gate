@@ -26,7 +26,7 @@ import {
 import { fetchGates, type Gate } from './api/gates';
 import { fetchSetting } from './api/settings';
 import { fetchPenalties, type Penalty } from './api/penalties';
-import { closeLiveStream, openLiveStream, upsert } from './api/live';
+import { openLiveStream, upsert } from './api/live';
 import { fetchStages, type Stage } from './api/stages';
 import {
   fetchDns,
@@ -48,7 +48,7 @@ export type LiveData = ReturnType<typeof useLiveData>;
 const FLASH_DURATION_MS = 600;
 
 export function useLiveData(props: { stageId?: string }) {
-  let liveSource: EventSource | undefined;
+  let closeStream: (() => void) | undefined;
 
   const stages = ref<Stage[]>([]);
   const entries = ref<Entry[]>([]);
@@ -268,7 +268,7 @@ export function useLiveData(props: { stageId?: string }) {
         loadStage(),
       ]);
     // Once: Retry runs this again.
-    liveSource ??= openLiveStream(
+    closeStream ??= openLiveStream(
       {
         detection: (event) => {
           flashGate(event.gateId);
@@ -304,7 +304,7 @@ export function useLiveData(props: { stageId?: string }) {
   }
 
   onUnmounted(() => {
-    if (liveSource) closeLiveStream(liveSource);
+    closeStream?.();
   });
 
   return {

@@ -1,7 +1,7 @@
 import { Controller, MessageEvent, Sse } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { LiveEventType } from '@rally-gate/shared';
-import { fromEvent, map, merge, Observable } from 'rxjs';
+import { LIVE_PING_MS, LiveEventType } from '@rally-gate/shared';
+import { fromEvent, interval, map, merge, Observable } from 'rxjs';
 import { CurrentPrincipal, Public } from '../auth/auth.guard';
 import type { Principal } from '../auth/auth.service';
 
@@ -53,6 +53,9 @@ export class LiveController {
     @CurrentPrincipal() principal: Principal | null,
   ): Observable<MessageEvent> {
     return merge(
+      interval(LIVE_PING_MS).pipe(
+        map((): MessageEvent => ({ type: 'ping', data: {} })),
+      ),
       ...Object.entries(LIVE_EVENTS)
         .filter(
           ([type]) =>
