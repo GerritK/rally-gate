@@ -1,19 +1,13 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import FormDialog from './FormDialog.vue';
-import { required } from '../format';
+import { isoDay, required } from '../format';
 
 const props = defineProps<{
   /** Throws to keep the dialog open with the error. */
   create: (input: { name: string; date: string }) => Promise<void>;
 }>();
 const open = defineModel<boolean>({ required: true });
-
-/** The API's `YYYY-MM-DD`, in local time like the picker's day. */
-function isoDay(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 const draft = ref<{ name: string; date: Date | null }>({
   name: '',

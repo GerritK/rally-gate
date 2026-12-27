@@ -11,8 +11,8 @@ export class RallyInfo {
   @Column()
   name: string;
 
-  @Column({ nullable: true })
-  date?: string;
+  @Column({ type: 'varchar', nullable: true })
+  date?: string | null;
 
   @Column({ nullable: true })
   location?: string;

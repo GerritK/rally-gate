@@ -4,7 +4,8 @@ import { apiFetch, postRequest, putJson } from './client';
 
 export interface RallyInfo {
   name: string;
-  date?: string;
+  /** `YYYY-MM-DD`. */
+  date?: string | null;
   location?: string;
 }
 

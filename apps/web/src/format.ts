@@ -260,6 +260,18 @@ export function entryName(entries: Entry[], entryId: string): string {
   const entry = entries.find((v) => v.id === entryId);
   return entry ? `#${entry.startNumber} ${driverName(entry)}` : entryId;
 }
+/** The API's `YYYY-MM-DD`, in local time like a date picker's day. */
+export function isoDay(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** `isoDay` back to a picker's day; null for none. */
+export function parseDay(day: string | null | undefined): Date | null {
+  const d = new Date(`${day}T00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 
 export function isOnline(
   gate: Gate,
