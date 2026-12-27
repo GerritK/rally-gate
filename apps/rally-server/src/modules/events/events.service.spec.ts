@@ -5,6 +5,7 @@ import {
   GateRole,
   StageStatus,
   EntryStatus,
+  TransponderKind,
 } from '@rally-gate/shared';
 import { GateAssignmentsService } from '../gates/gate-assignments.service';
 import { GatesService } from '../gates/gates.service';
@@ -13,6 +14,7 @@ import { StagesService } from '../stages/stages.service';
 import { EntriesService } from '../entries/entries.service';
 import { DetectionEventRecord } from './detection-event.entity';
 import { AWAIT_START_MS, EventsService } from './events.service';
+import { esp32Messages } from '../../common/esp32-messages';
 import { withFakeTransaction } from '../../common/fake-transaction';
 
 const GATE = { id: 'G1', name: 'G1', clockOffsetMs: null };
@@ -137,6 +139,38 @@ function detection(overrides: Record<string, unknown> = {}) {
     ),
   };
 }
+
+describe('EventsService with an ESP32 gate', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('understands its detections, also one whose time is unknown', async () => {
+    const messages = esp32Messages('detections');
+    expect(messages).toHaveLength(2);
+    const [known, unknown] = messages;
+    jest.useFakeTimers({ now: new Date('2026-10-08T21:05:00.000Z') });
+    const { service, saved, findByTransponder } = makeService({});
+
+    await service.handleMqttMessage(known);
+
+    expect(findByTransponder).toHaveBeenCalledWith(
+      TransponderKind.NFC,
+      '04A10BFF007C80',
+    );
+    expect(saved[0]).toMatchObject({
+      eventId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+      gateId: 'CLUB_CHECKIN',
+      timestampGate: new Date('2026-10-08T21:04:05.123Z'),
+    });
+
+    // Its time says nothing, so it isn't dropped as a previous event's.
+    jest.setSystemTime(new Date('2026-10-12T12:00:00.000Z'));
+    const later = makeService({});
+    await later.service.handleMqttMessage(known);
+    expect(later.saved).toHaveLength(0);
+    await later.service.handleMqttMessage(unknown);
+    expect(later.saved.length).toBeGreaterThan(0);
+  });
+});
 
 describe('EventsService detection failures', () => {
   it('ignores a detection for another gate than its topic', async () => {

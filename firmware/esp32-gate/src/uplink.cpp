@@ -188,7 +188,7 @@ static void flush() {
     char json[320];
     gate::detectionJson(d, timeUs, t == gate::DetectionTime::Unknown, json, sizeof json);
     char topic[64];
-    snprintf(topic, sizeof topic, "rally/gates/%s/detections", d.gateId);
+    gate::gateTopic(d.gateId, "detections", topic);
     int msgId = esp_mqtt_client_publish(client, topic, json, 0, 1, 0);
     if (msgId <= 0) break;
     slot->msgId = msgId;
@@ -199,21 +199,10 @@ static void flush() {
 
 static void heartbeat() {
   char json[256];
-  int n = snprintf(json, sizeof json, "{\"capabilities\":\"nfc\",\"version\":\"%s\"", FIRMWARE_VERSION);
-  // sentAt only once the clock is set: a 1970 timestamp would read on the
-  // server as a gate fifty years off.
-  if (clockSet()) {
-    char iso[25];
-    gate::isoTime(wallUs(), iso);
-    n += snprintf(json + n, sizeof json - n, ",\"sentAt\":\"%s\"", iso);
-  }
-  // Named for chrony, filled from our own client: same meaning, see gate-heartbeat.ts.
-  n += snprintf(json + n, sizeof json - n, ",\"ntpSynced\":%s", clockFresh() ? "true" : "false");
-  if (clockFresh()) n += snprintf(json + n, sizeof json - n, ",\"ntpOffsetMs\":%.3f", clockOffsetMs());
-  snprintf(json + n, sizeof json - n, "}");
-
+  bool synced = clockFresh();
+  gate::heartbeatJson(FIRMWARE_VERSION, clockSet() ? wallUs() : 0, synced, clockOffsetMs(), json, sizeof json);
   char topic[64];
-  snprintf(topic, sizeof topic, "rally/gates/%s/heartbeat", settings.gateId.c_str());
+  gate::gateTopic(settings.gateId.c_str(), "heartbeat", topic);
   // QoS 0: a queued heartbeat flushed on reconnect carries a stale sentAt.
   esp_mqtt_client_publish(client, topic, json, 0, 0, 0);
 }
