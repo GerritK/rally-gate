@@ -120,6 +120,8 @@ static void soundTick() {
   }
 }
 
+void silenceBuzzer() { digitalWrite(PIN_BUZZER, LOW); }
+
 static gate::StatusTracker statusTracker;
 static uint32_t nextStatusMs = 0;
 
@@ -327,6 +329,7 @@ void setup() {
 
   if (!LittleFS.begin(true)) Serial.println("[gate] LittleFS failed, detections can't be stored");
   uplinkBegin();
+  updateBegin();
 
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(hostname().c_str());
@@ -355,6 +358,7 @@ void loop() {
     uplinkTick(serverIp);
   }
   readerTick();
+  updateTick();
   statusTick();
   soundTick();
   digitalWrite(PIN_LED, uplinkConnected() ? HIGH : LOW);

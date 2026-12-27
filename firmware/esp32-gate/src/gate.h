@@ -45,6 +45,7 @@ extern bool hotspotUp;
 extern RecentTap recentTaps[5];
 void saveSettings(const Settings &s);
 void powerOff();
+void silenceBuzzer();  // before blocking the loop: it would hold a status tone
 
 // clock.cpp
 void clockTick(IPAddress server);
@@ -60,6 +61,18 @@ bool uplinkConnected();
 bool bufferDetection(const gate::Detection &d);
 int bufferedCount();
 int clearBuffered();  // deletes every waiting detection, returns how many
+
+// update.cpp
+void updateBegin();
+void updateTick();  // keeps a freshly updated firmware, or goes back
+void updatePageOpened();
+// One upload to /api/update: start, its bytes, then finish or abort.
+void updateStart(bool unlocked, size_t bodySize);
+void updateWrite(const uint8_t *data, size_t len);
+void updateAbort();
+// Null once the new firmware is selected and only the restart is missing,
+// otherwise the refusal, with its HTTP status.
+const char *updateFinish(int *status);
 
 // web.cpp
 void webBegin();

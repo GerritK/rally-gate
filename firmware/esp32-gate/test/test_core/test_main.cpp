@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unity.h>
+#include <update_core.h>
 
 using namespace gate;
 
@@ -273,6 +274,110 @@ void test_config_pass() {
   TEST_ASSERT_FALSE(validSigned(key, "config.G1.", session, 60000, now));
 }
 
+// The cases of packages/shared/src/release.spec.ts.
+void test_newer_release() {
+  const char *ascending[] = {"v0.4.0",        "v0.4.1",        "v0.10.0-alpha.2", "v0.10.0-beta.1",
+                             "v0.10.0-rc.2",  "v0.10.0-rc.10", "v0.10.0",         "v1.0.0"};
+  for (int i = 0; i < 8; i++)
+    for (int j = 0; j < 8; j++)
+      TEST_ASSERT_EQUAL_MESSAGE(i > j, isNewerRelease(ascending[i], ascending[j]), ascending[i]);
+}
+
+void test_development_build_is_no_release() {
+  const char *builds[] = {"v0.4.0-3-gabc1234", "v0.4.0-rc.1-3-gabc1234", "v0.4.0-dirty", "abc1234", "dev",
+                          "unknown", "", "0.4.0", "v0.4", "v0.4.0\n", "v0.4.0/../..", "v0.04.0", "v0.4.1234567"};
+  for (const char *build : builds) {
+    TEST_ASSERT_FALSE_MESSAGE(isReleaseVersion(build), build);
+    TEST_ASSERT_FALSE_MESSAGE(isNewerRelease(build, "v0.1.0"), build);
+    TEST_ASSERT_FALSE_MESSAGE(isNewerRelease("v9.0.0", build), build);
+  }
+}
+
+// However the network cuts it: the head ends where the image starts.
+void test_update_head() {
+  const uint8_t body[] = "RGU1\0\3\0\0\0\5sigm{}\n!IMAGE";
+  const size_t len = sizeof body - 1;
+  for (size_t chunk = 1; chunk <= len; chunk++) {
+    UpdateHead head;
+    size_t at = 0;
+    while (!head.complete()) {
+      size_t n = len - at < chunk ? len - at : chunk;
+      TEST_ASSERT_TRUE(n > 0 && !head.invalid);
+      at += head.feed(body + at, n);
+    }
+    TEST_ASSERT_EQUAL(18, at);
+    TEST_ASSERT_EQUAL(3, head.signatureLen);
+    TEST_ASSERT_EQUAL_MEMORY("sig", head.signature(), 3);
+    TEST_ASSERT_EQUAL_MEMORY("m{}\n!", head.manifest(), 5);
+    TEST_ASSERT_EQUAL(0, head.feed(body + at, len - at));
+  }
+}
+
+void test_update_head_refuses() {
+  const char *heads[] = {
+      "RGU2\0\3\0\0\0\5",        // another format
+      "RGU1\0\0\0\0\0\5",        // no signature
+      "RGU1\0\x81\0\0\0\5",      // longer than any
+      "RGU1\0\3\0\0\0\0",        // no manifest
+      "RGU1\0\3\0\0\x20\1",      // more than fits
+      "RGU1\0\3\xff\xff\xff\xff",
+  };
+  for (const char *h : heads) {
+    UpdateHead head;
+    TEST_ASSERT_EQUAL(10, head.feed((const uint8_t *)h, 10));
+    TEST_ASSERT_TRUE(head.invalid);
+    TEST_ASSERT_FALSE(head.complete());
+  }
+}
+
+static bool parseManifest(UpdateManifest &m, const char *json, uint32_t imageSize = 200) {
+  return m.parse((const uint8_t *)json, strlen(json), "xiao-s3", imageSize);
+}
+
+void test_update_manifest() {
+  const char *json =
+      "{\n  \"minLauncher\": \"v0.1.0\", \"new\": {\"a\": [1, -2.5e3, {\"version\": \"v9.9.9\"}], \"b\": null},\n"
+      "  \"version\": \"v0.5.0\",\n  \"files\": [\n"
+      "    {\"target\": \"gate-pi\", \"name\": \"p\", \"size\": 100, \"sha256\": \"aa\", \"systemLevel\": 1},\n"
+      "    {\"sha256\": \"bb\", \"later\": \"a \\\"}] b\", \"size\": 200, \"target\": \"xiao-s3\"},\n"
+      "    {\"target\": \"xiao-c5\", \"size\": 300, \"sha256\": \"cc\"}\n  ]\n}\n";
+  UpdateManifest m;
+  TEST_ASSERT_TRUE(parseManifest(m, json));
+  TEST_ASSERT_EQUAL_STRING("v0.5.0", m.version);
+  TEST_ASSERT_TRUE(m.listed);
+  TEST_ASSERT_EQUAL(200, m.size);
+  TEST_ASSERT_EQUAL_STRING("bb", m.sha256);
+  TEST_ASSERT_FALSE(m.forOtherBoard);
+  UpdateManifest c5;
+  TEST_ASSERT_TRUE(parseManifest(c5, json, 300));
+  TEST_ASSERT_TRUE(c5.forOtherBoard);
+  // Cut off anywhere it is no manifest.
+  for (size_t len = 0; len < strlen(json) - 2; len++) {
+    UpdateManifest cut;
+    TEST_ASSERT_FALSE(cut.parse((const uint8_t *)json, len, "xiao-s3", 200));
+  }
+}
+
+void test_update_manifest_refuses() {
+  UpdateManifest other;
+  TEST_ASSERT_TRUE(parseManifest(other, "{\"version\":\"v0.5.0\",\"files\":[]}"));
+  TEST_ASSERT_FALSE(other.listed);
+  const char *bad[] = {
+      "{\"version\":\"v0.5.0-3-gabc1234\",\"files\":[]}",
+      "{\"files\":[]}",
+      "{\"version\":5,\"files\":[]}",
+      "{\"version\":\"v0.5.0\",\"files\":[{\"target\":\"xiao-s3\",\"size\":-1}]}",
+      "{\"version\":\"v0.5.0\",\"files\":[{\"target\":\"xiao-s3\",\"size\":4294967296}]}",
+      "[]",
+      // Cut to the buffer it would be a release.
+      "{\"version\":\"v0.5.0                                        x\",\"files\":[]}",
+  };
+  for (const char *json : bad) {
+    UpdateManifest m;
+    TEST_ASSERT_FALSE_MESSAGE(parseManifest(m, json), json);
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_ntp_timestamp_roundtrip);
@@ -300,5 +405,11 @@ int main() {
   RUN_TEST(test_sha256);
   RUN_TEST(test_gate_password);
   RUN_TEST(test_config_pass);
+  RUN_TEST(test_newer_release);
+  RUN_TEST(test_development_build_is_no_release);
+  RUN_TEST(test_update_head);
+  RUN_TEST(test_update_head_refuses);
+  RUN_TEST(test_update_manifest);
+  RUN_TEST(test_update_manifest_refuses);
   return UNITY_END();
 }

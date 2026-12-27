@@ -101,6 +101,10 @@
   .alert.tonal.info { color: var(--info); }
   .alert.tonal svg { font-size: 1.5rem; }
 
+  #updateState { margin: 16px 0 0; }
+  progress { display: block; width: 100%; margin-top: 8px; accent-color: var(--primary); }
+  progress[hidden] { display: none; }
+
   /* Vuetify's v-list, one item per network */
   button.scan { margin: -8px 0 8px; }
   .networks:not(:empty) { margin: 0 0 16px; }
@@ -135,9 +139,13 @@
         <dt>Version</dt>
         <dd><span id="version" class="mono"></span><a class="repo" href="https://github.com/GerritK/rally-gate" target="_blank" aria-label="Rally Gate on GitHub"><svg viewBox="0 0 24 24"><path d="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.58 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/></svg></a></dd>
       </dl>
+      <div id="updateState" class="alert tonal info" role="status" hidden></div>
+      <progress id="updateProgress" max="100" aria-label="Update" hidden></progress>
+      <input type="file" id="updateFile" hidden>
     </div>
     <div class="card-actions">
       <button type="button" id="powerOff"></button>
+      <button type="button" id="update" class="end"></button>
     </div>
   </section>
 
@@ -218,6 +226,7 @@ const ICONS = {
   power: 'M16.56,5.44L15.11,6.89C16.84,7.94 18,9.83 18,12A6,6 0 0,1 12,18A6,6 0 0,1 6,12C6,9.83 7.16,7.94 8.88,6.88L7.44,5.44C5.36,6.88 4,9.28 4,12A8,8 0 0,0 12,20A8,8 0 0,0 20,12C20,9.28 18.64,6.88 16.56,5.44M13,3H11V13H13',
   wifiRemove: 'M12,3C7.79,3 3.7,4.41 0.38,7C4.41,12.06 7.89,16.37 12,21.5C16.08,16.42 20.24,11.24 23.65,7C20.32,4.41 16.22,3 12,3M12,5C15.07,5 18.09,5.86 20.71,7.45L18.77,9.88C17.14,8.7 14.83,7.92 12,7.92C9.17,7.92 6.86,8.7 5.23,9.88L3.29,7.45C5.91,5.86 8.93,5 12,5M13.41,12.1L15.53,14.22L14.12,15.63L12,13.51L9.88,15.63L8.47,14.22L10.59,12.1L8.47,10L9.88,8.58L12,10.7L14.12,8.58L15.53,10L13.41,12.1Z',
   close: 'M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z',
+  update: 'M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z',
   scan: 'M17.65,6.35C16.2,4.9 14.21,4 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C15.73,20 18.84,17.45 19.73,14H17.65C16.83,16.33 14.61,18 12,18A6,6 0 0,1 6,12A6,6 0 0,1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4L17.65,6.35Z',
 };
 const KIND_ICON = { success: 'ok', error: 'bad', warning: 'warn', info: 'info' };
@@ -269,6 +278,7 @@ let saved = null;
 let buffered = 0;
 const detections = (n) => `${n} detection${n === 1 ? '' : 's'}`;
 let wasUnlocked = true;
+let online = false;
 
 async function refresh() {
   let s;
@@ -285,9 +295,12 @@ async function refresh() {
     s.clockSynced ? `accurate to ±${s.clockOffsetMs.toFixed(1)} ms` : 'Clock not synced');
   chip($('reader'), s.readerFound ? 'success' : 'error', s.readerFound ? 'Found' : 'Not found, check wiring');
   buffered = s.buffered;
+  online = s.serverConnected;
   $('buffered').textContent = s.buffered;
   $('clearBuffered').hidden = !(s.unlocked && s.buffered > 0);
   $('version').textContent = s.version;
+  // Updated, or gone back: this page is the other firmware's.
+  if (saved && s.version !== saved.version) return location.reload();
 
   if (s.wifiConnected) chip($('wifiChip'), 'success', `${s.wifiSsid} · ${s.wifiRssi} dBm`, 'wifi');
   else if (s.hotspot) chip($('wifiChip'), 'warning', 'Emergency Wi-Fi', 'wifi');
@@ -453,8 +466,56 @@ $('powerOff').onclick = async () => {
   notice('success', 'Shut down. Press the reset button or reconnect power to start it again.');
 };
 
+// The answers of POST /api/update, docs/updates.md "What is sent".
+const UPDATE_REFUSED = {
+  locked: "This page is read only by now. Open it again from the dashboard's Hardware page.",
+  notNewer: "This file is not newer than the gate's own version.",
+  waitingDetections: 'Detections are still waiting to be sent. Connect the gate to the server until none are left, then try again.',
+  busy: 'The last update has not proved itself yet. Try again in 3 minutes.',
+  invalid: "This is not a genuine update file, or it was damaged on the way. Download it again from this gate's page on the dashboard.",
+  wrongBoard: "This file is for another kind of gate. Download it from this gate's own page on the dashboard.",
+  noSpace: 'The update does not fit on this gate.',
+};
+iconButton($('update'), 'update', 'Update from file');
+$('update').onclick = () => $('updateFile').click();
+$('updateFile').onchange = () => {
+  const file = $('updateFile').files[0];
+  $('updateFile').value = '';  // so the same file can be picked again
+  if (!file) return;
+  const buttons = [...document.querySelectorAll('.card-actions button, #clearBuffered')];
+  const state = (kind, text) => alert($('updateState'), kind, text, true);
+  // The gate answers nothing else until it has the whole file.
+  clearInterval(timer);
+  for (const b of buttons) b.disabled = true;
+  $('updateProgress').value = 0;
+  $('updateProgress').hidden = false;
+  state('info', 'Sending the update. Keep the gate powered and stay on this page.');
+
+  // fetch() reports no upload progress.
+  const xhr = new XMLHttpRequest();
+  xhr.upload.onprogress = (e) => { $('updateProgress').value = (100 * e.loaded) / e.total; };
+  xhr.onloadend = () => {
+    $('updateProgress').hidden = true;
+    for (const b of buttons) b.disabled = false;
+    timer = setInterval(refresh, 2000);
+    let answer = {};
+    try { answer = JSON.parse(xhr.responseText); } catch { /* no answer: contact lost */ }
+    if (answer.started)
+      state('info', `The update is in place and the gate restarts with it. ${online
+        ? 'If it does not reach the server within 3 minutes, it goes back to the old version.'
+        : 'Open this page again within 3 minutes, or it goes back to the old version. The emergency Wi-Fi takes about a minute to return.'}`);
+    else if (answer.error)
+      state('warning', `${UPDATE_REFUSED[answer.error] ?? 'The gate refused the update.'} Nothing was changed.`);
+    else
+      state('warning', 'Lost contact with the gate. If it still shows the old version, try again.');
+  };
+  xhr.open('POST', '/api/update');
+  xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+  xhr.send(file);
+};
+
 refresh();
-const timer = setInterval(refresh, 2000);
+let timer = setInterval(refresh, 2000);
 </script>
 </body>
 </html>
