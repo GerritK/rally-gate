@@ -6,6 +6,8 @@ import {
 import {
   ApiErrorBody,
   ApiErrorCode,
+  isNewerRelease,
+  isReleaseVersion,
   StageStatus,
   VERSION,
 } from '@rally-gate/shared';
@@ -35,9 +37,11 @@ const TABLE = 'opened_with';
  * switching branches never locks a developer out.
  */
 export function needsNewerVersion(stored: string, running: string): boolean {
+  if (!isReleaseVersion(running)) return false;
+  if (isReleaseVersion(stored)) return isNewerRelease(stored, running);
   const theirs = versionParts(stored);
   const ours = versionParts(running);
-  if (!theirs || !ours || !/^v?[\d.]+$/.test(running)) return false;
+  if (!theirs || !ours) return false;
   const i = theirs.findIndex((part, at) => part !== ours[at]);
   return i >= 0 && theirs[i] > ours[i];
 }

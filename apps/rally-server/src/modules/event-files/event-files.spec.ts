@@ -454,6 +454,11 @@ describe('needsNewerVersion', () => {
     ['v0.5.0', 'v0.4.0-3-gabc1234', false],
     ['v0.5.0', 'dev', false],
     ['v0.5.0', 'unknown', false],
+    ['v0.5.0', 'v0.4.0-rc.1', true],
+    ['v0.4.0', 'v0.4.0-rc.1', true],
+    ['v0.4.0-rc.10', 'v0.4.0-rc.2', true],
+    ['v0.4.0-rc.1', 'v0.4.0', false],
+    ['v0.3.0-9-gabc1234', 'v0.4.0-rc.1', false],
   ])('%s opened by %s: %s', (stored, running, refused) => {
     expect(needsNewerVersion(stored, running)).toBe(refused);
   });
