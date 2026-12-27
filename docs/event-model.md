@@ -25,8 +25,9 @@ a duration silently.
 A detection whose corrected time is more than 24 h before now
 (`DETECTION_MAX_AGE_MS`) is acknowledged but not stored: a gate keeps what it
 couldn't deliver, and a buffer left from a previous event (an NFC check-in)
-must not reach the next event's database. One with `metadata.timeUnknown` has
-no age and is always stored.
+must not reach the next event's database. One with `metadata.timeUnknown` (the
+gate restarted before its clock was set) has no age and is always stored, but
+times nothing: only a pre-start gate acts on it.
 
 ## DetectionEventRecord (stored)
 

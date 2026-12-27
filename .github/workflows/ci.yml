@@ -48,6 +48,10 @@ jobs:
       - name: Build all workspaces
         run: npm run build
 
+      # Real server and gate-agents with outages, power cuts and wrong clocks.
+      - name: Test rig
+        run: npm run test:rig
+
   # The ESP32 gate firmware is outside the npm workspaces, so nothing above
   # builds it. The native tests are its only check off real hardware.
   # One runner per board: the two platforms share package folders and would

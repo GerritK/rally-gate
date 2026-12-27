@@ -14,6 +14,25 @@
  */
 export const CLOCK_CORRECTION_THRESHOLD_MS = 1_000;
 
+/**
+ * What the server adds to a gate's timestamps, 0 for none. A gate whose NTP
+ * is in sync is never corrected: its clock is right, so a large offset only
+ * means the heartbeat was delivered late. `ntpOffsetMs` is checked too, as
+ * chrony keeps saying "synchronised" while it slews away a big error.
+ */
+export function clockCorrectionMs(gate: {
+  clockOffsetMs?: number | null;
+  ntpSynced?: boolean | null;
+  ntpOffsetMs?: number | null;
+}): number {
+  const offsetMs = gate.clockOffsetMs ?? 0;
+  if (Math.abs(offsetMs) < CLOCK_CORRECTION_THRESHOLD_MS) return 0;
+  const inSync =
+    gate.ntpSynced === true &&
+    (gate.ntpOffsetMs ?? 0) < CLOCK_CORRECTION_THRESHOLD_MS;
+  return inSync ? 0 : offsetMs;
+}
+
 export const NOTIONAL_PENALTY_MS_KEY = 'notionalPenaltyMs';
 
 /**

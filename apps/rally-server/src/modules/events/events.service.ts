@@ -203,8 +203,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     }
     const gate = await this.gatesService.findOne(record.gateId);
     const applied =
-      gate &&
-      (await this.applyRules(gate, entryId, effectiveTime(record), { by }));
+      gate && (await this.applyRules(gate, entryId, record, { by }));
     if (!applied) {
       throw new ConflictException(
         apiError(
@@ -631,13 +630,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       // nothing to apply and retrying won't change that, so it's marked
       // processed to keep the pending list to real problems.
       if (gate && record.entryId) {
-        const applied = await this.applyRules(
-          gate,
-          record.entryId,
-          effectiveTime(record),
-          undefined,
-          isStaleDetection(record),
-        );
+        const applied = await this.applyRules(gate, record.entryId, record);
         if (
           applied === null &&
           Date.now() - record.timestampServer.getTime() < AWAIT_START_MS
@@ -667,16 +660,15 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
    * (repeats are expected there); a marshal's assignment must not. Null (also
    * falsy) is a finish or split for an entry with no run on the stage at all:
    * its start may still be on its way. `assigned` is a marshal's assignment
-   * of an unidentified passing, absent for a gate's own detection; `stale`
-   * a gate's detection too old to start a countdown.
+   * of an unidentified passing, absent for a gate's own detection.
    */
   private async applyRules(
     gate: Gate,
     entryId: string,
-    at: Date,
+    record: DetectionEventRecord,
     assigned?: { by: string | null },
-    stale = false,
   ): Promise<boolean | null> {
+    const at = effectiveTime(record);
     const assignment = await this.gateAssignmentsService.findActiveForGate(
       gate.id,
     );
@@ -706,6 +698,15 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       );
       return false;
     }
+    if (
+      assignment.role !== GateRole.STAGE_PRE_START &&
+      isTimeUnknown(record.rawPayload)
+    ) {
+      this.logger.warn(
+        `Gate ${gate.id} doesn't know when entry ${entryId} passed (restarted before its clock was set) — storing the detection without timing it`,
+      );
+      return false;
+    }
     if (isSlotStart(stage.startMode)) {
       const slotRole = await this.applySlotRules(
         stage,
@@ -731,7 +732,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         );
         return true;
       }
-      if (stale) {
+      if (isStaleDetection(record)) {
         this.logger.warn(
           `Pre-start detection for entry ${entryId} at gate ${gate.id} is older than ${PRE_START_TRIGGER_MAX_AGE_MS} ms, marking it at the start without a countdown`,
         );
@@ -879,7 +880,7 @@ function isStaleDetection(record: DetectionEventRecord): boolean {
   );
 }
 
-/** The ESP32 gate's flag for a passing timed after it lost the time of day. */
+/** A gate's flag for a passing from before a restart, taken with no clock set. */
 function isTimeUnknown(rawPayload: string): boolean {
   try {
     const { metadata } = JSON.parse(rawPayload) as {

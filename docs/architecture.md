@@ -65,9 +65,19 @@ Two mechanisms with different jobs:
 
 **Deadband, not always-correct.** The measurement is one-way, so it is offset
 plus network latency and cannot separate the two; correcting below that would
-make a well-synced pair worse. `clockCorrectionMsFor` applies the offset only
-past `CLOCK_CORRECTION_THRESHOLD_MS` (1000ms, a constant in `shared`), where
-the clock is unambiguously wrong. With chrony working it never fires.
+make a well-synced pair worse. `clockCorrectionMs` (`shared`) applies the
+offset only past `CLOCK_CORRECTION_THRESHOLD_MS` (1000ms), and never to a gate
+whose NTP report says it is in sync: there a large offset means the heartbeat
+was delivered late over bad Wi-Fi, not that the clock is wrong.
+
+**A clock set mid-event.** A Pi gate stores each detection with both its clocks
+(`apps/gate/src/agent/outbox.ts`). If the wall clock was set after the passing,
+the time moves along when the detection is sent; if the gate also rebooted in
+between, the time is lost and it goes out as `timeUnknown` (`event-model.md`).
+A heartbeat always goes ahead of detections on a clock that was just set, so
+the server never corrects them by the old offset. A clock more than about a
+minute off is refused at login; the agent then has chrony look up the server
+again, which sets it.
 
 **Correction happens at ingest, on the server**, never on the gate: the gate's
 clock never jumps mid-stage, it works before chrony's first sync, and

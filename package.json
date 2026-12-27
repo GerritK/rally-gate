@@ -21,7 +21,8 @@
     "build": "npm run build --workspaces --if-present",
     "format": "npm run format:check -- --write",
     "format:check": "prettier --config apps/rally-server/.prettierrc --check \"apps/gate/src/**/*.ts\" \"apps/gate/web/src/**/*.{ts,vue}\" \"apps/web/src/**/*.{ts,vue}\" \"packages/shared/src/**/*.ts\" \"packages/ui/src/**/*.{ts,vue,css}\"",
-    "screenshots": "node scripts/screenshots.js"
+    "screenshots": "node scripts/screenshots.js",
+    "test:rig": "node scripts/test-rig.js"
   },
   "devDependencies": {
     "postject": "1.0.0-alpha.6",

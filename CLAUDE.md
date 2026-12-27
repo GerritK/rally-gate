@@ -41,6 +41,7 @@ npm run build                # all workspaces; also the only typecheck of apps/w
 npm run format               # prettier for every workspace except rally-server (that one: npm run lint there)
 npm run format:check         # what CI runs
 npm test --workspaces --if-present
+npm run test:rig             # real server + gate-agents with outages, power cuts, wrong clocks (after npm run build)
 ```
 
 Dev loop, no hardware needed:
@@ -61,7 +62,7 @@ docker compose -f deploy/docker-compose.yml up                                  
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up      # + simulated gate-agents
 ```
 
-CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → server lint:check → all workspace tests → build), `firmware` (PlatformIO tests and build), `headless-stack` (boots the compose stack against Postgres). `standalone.yml` builds and smoke-tests the packages on tags. **Keep master green**: development Pis install `curl | bash` off master, and every release is cut from it. Users install from the latest release, whose installers are pinned to its tag.
+CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → server lint:check → all workspace tests → build → test rig), `firmware` (PlatformIO tests and build), `headless-stack` (boots the compose stack against Postgres). `standalone.yml` builds and smoke-tests the packages on tags. **Keep master green**: development Pis install `curl | bash` off master, and every release is cut from it. Users install from the latest release, whose installers are pinned to its tag.
 
 ## Working rules
 

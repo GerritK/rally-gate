@@ -1,5 +1,6 @@
 import {
   CLOCK_CORRECTION_THRESHOLD_MS,
+  clockCorrectionMs,
   GateRole,
   HEARTBEAT_ONLINE_THRESHOLD_MS,
   NTP_OFFSET_WARN_THRESHOLD_MS,
@@ -23,7 +24,7 @@ import { driverName } from './crew';
 /**
  * Where a clock offset stops looking like ordinary network transit and
  * starts looking like a real problem worth showing amber. Purely a display
- * threshold — the server corrects only from `CLOCK_CORRECTION_THRESHOLD_MS`.
+ * threshold — what the server corrects is `clockCorrectionMs`.
  */
 export const CLOCK_OFFSET_WARN_THRESHOLD_MS = 250;
 
@@ -47,11 +48,10 @@ export function formatClockLag(offsetMs?: number | null): string {
 }
 
 /** A clock turning back for a gate behind, forward for one ahead. */
-export function clockLagIcon(offsetMs: number | null | undefined): string {
+export function clockLagIcon(gate: Gate): string {
+  const offsetMs = gate.clockOffsetMs;
   if (offsetMs === null || offsetMs === undefined) return 'mdi-clock-outline';
-  if (Math.abs(offsetMs) >= CLOCK_CORRECTION_THRESHOLD_MS) {
-    return 'mdi-clock-alert-outline';
-  }
+  if (clockCorrectionMs(gate)) return 'mdi-clock-alert-outline';
   if (offsetMs === 0) return 'mdi-clock-check-outline';
   return offsetMs > 0 ? 'mdi-history' : 'mdi-update';
 }
@@ -66,21 +66,25 @@ export function ntpOffsetColor(gate: {
     : 'success';
 }
 
-export function clockOffsetColor(offsetMs: number | null | undefined): string {
+export function clockOffsetColor(gate: Gate): string {
+  const offsetMs = gate.clockOffsetMs;
   if (offsetMs === null || offsetMs === undefined) return 'timing-idle';
-  const abs = Math.abs(offsetMs);
-  if (abs >= CLOCK_CORRECTION_THRESHOLD_MS) return 'error';
-  return abs >= CLOCK_OFFSET_WARN_THRESHOLD_MS ? 'warning' : 'success';
+  if (clockCorrectionMs(gate)) return 'error';
+  return Math.abs(offsetMs) >= CLOCK_OFFSET_WARN_THRESHOLD_MS
+    ? 'warning'
+    : 'success';
 }
 
 /** Explains what the server is doing about this gate's offset, if anything. */
-export function clockOffsetHint(offsetMs: number | null | undefined): string {
+export function clockOffsetHint(gate: Gate): string {
+  const offsetMs = gate.clockOffsetMs;
   if (offsetMs === null || offsetMs === undefined) {
     return t('gate.clockNotReported');
   }
   const lag = formatClockLag(offsetMs);
+  if (clockCorrectionMs(gate)) return t('gate.clockCorrected', { lag });
   return Math.abs(offsetMs) >= CLOCK_CORRECTION_THRESHOLD_MS
-    ? t('gate.clockCorrected', { lag })
+    ? t('gate.clockReportLate')
     : t('gate.clockWithinTolerance', { lag });
 }
 
@@ -256,10 +260,6 @@ export function combineDateAndTime(
   return d.toISOString();
 }
 
-export function entryName(entries: Entry[], entryId: string): string {
-  const entry = entries.find((v) => v.id === entryId);
-  return entry ? `#${entry.startNumber} ${driverName(entry)}` : entryId;
-}
 /** The API's `YYYY-MM-DD`, in local time like a date picker's day. */
 export function isoDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -272,6 +272,10 @@ export function parseDay(day: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export function entryName(entries: Entry[], entryId: string): string {
+  const entry = entries.find((v) => v.id === entryId);
+  return entry ? `#${entry.startNumber} ${driverName(entry)}` : entryId;
+}
 
 export function isOnline(
   gate: Gate,
