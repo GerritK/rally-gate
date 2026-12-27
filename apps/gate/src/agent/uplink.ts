@@ -174,13 +174,6 @@ export class Uplink {
     log.info(
       `detection ${transponderId ? `for transponder ${transponderId}` : 'without transponder'} at ${event.timestampGate}`,
     );
-    if (
-      !this.held &&
-      Math.abs(now.wallMs - now.monoMs - this.clockBaseMs) >= CLOCK_STEP_MS
-    ) {
-      this.hold();
-      this.heartbeatDue();
-    }
     this.flush();
   }
 
@@ -199,6 +192,13 @@ export class Uplink {
   private flush(): void {
     if (this.held || !this.client.connected) return;
     const now = readClock();
+    // The clock was set since the last heartbeat, maybe while its detections
+    // were held: the server would correct them by the old offset.
+    if (Math.abs(now.wallMs - now.monoMs - this.clockBaseMs) >= CLOCK_STEP_MS) {
+      this.hold();
+      this.heartbeatDue();
+      return;
+    }
     for (const stored of this.outbox.all()) {
       const { eventId } = stored.event;
       if (this.inFlight.has(eventId)) continue;

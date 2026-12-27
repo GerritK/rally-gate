@@ -16,7 +16,7 @@ const PORT = 58430;
 const MQTT_PORT = 58431;
 const API = `http://127.0.0.1:${PORT}/api`;
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rally-gate-rig-'));
-const GATES = ['START_A', 'FINISH_A', 'STALL', 'SKEWED', 'LOCKED_OUT', 'LATE'];
+const GATES = ['START_A', 'FINISH_A', 'STALL', 'SKEWED', 'JUST_SET', 'LOCKED_OUT', 'LATE'];
 
 const children = new Set();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -98,12 +98,19 @@ function link() {
   };
 }
 
-// Loaded into an agent to make its clock wrong, and set right after a while.
+// Loaded into an agent to make its clock wrong, and set right after a while or
+// once SKEW_UNTIL_FILE exists.
 const SKEW = path.join(DIR, 'skew.js');
 fs.writeFileSync(
   SKEW,
   `const RealDate = Date;
-const skew = () => (performance.now() < +process.env.SKEW_FOR_MS ? +process.env.SKEW_MS : 0);
+const { existsSync } = require('fs');
+const { SKEW_MS, SKEW_FOR_MS, SKEW_UNTIL_FILE } = process.env;
+let set = false;
+const skew = () => {
+  set ||= SKEW_UNTIL_FILE ? existsSync(SKEW_UNTIL_FILE) : performance.now() >= +SKEW_FOR_MS;
+  return set ? 0 : +SKEW_MS;
+};
 globalThis.Date = class extends RealDate {
   constructor(...args) { super(...(args.length ? args : [RealDate.now() + skew()])); }
   static now() { return RealDate.now() + skew(); }
@@ -127,6 +134,9 @@ async function gate(gateId, wifi = link()) {
         ADAPTER: 'simulated',
         TRANSPONDERS: transponder,
         SIMULATE_INTERVAL_MS: intervalMs ? String(intervalMs) : '',
+        // Out of reach: this machine's own chrony, which would vouch for the
+        // skewed clock, and which an agent tells to look up its server again.
+        PATH: DIR,
         ...env,
       });
       /** Each passing: the time the gate gave it, and when it really was. */
@@ -242,6 +252,28 @@ const scenarios = {
       assertTimes(records, agent.passings);
       assert.ok(records.some((r) => r.clockCorrectionMs !== 0));
       assert.ok(records.some((r) => r.clockCorrectionMs === 0));
+    },
+
+  'clock set in the second after the connect: every time is right':
+    async () => {
+      const justSet = await gate('JUST_SET');
+      const file = path.join(DIR, 'just-set');
+      const agent = justSet.start('6', 300, {
+        NODE_OPTIONS: `--require "${SKEW.replaceAll('\\', '/')}"`,
+        SKEW_MS: '-30000',
+        SKEW_UNTIL_FILE: file,
+      });
+      await until('the connect', () => agent.log.includes('connected to'));
+      // Its heartbeat is out, the passings behind it are still held back.
+      await sleep(400);
+      fs.writeFileSync(file, '');
+      const passings = agent.passings.length;
+      await until('more', () => agent.passings.length >= passings + 10);
+      await kill(agent);
+      const back = justSet.start('6');
+      await until('an empty outbox', () => justSet.waiting() === 0);
+      await kill(back);
+      assertTimes(await justSet.records(), agent.passings);
     },
 
   'clock 2 h behind, refused until it is set: the passings before get their time':
