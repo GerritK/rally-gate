@@ -55,7 +55,7 @@ folder); `DB_PATH` pins one file and turns switching off — see below.
 ### The Windows setup
 
 `iscc /DVersion=<version> deploy\standalone\setup.iss` (Inno Setup 6) turns the
-package in `dist-standalone/` into `rally-gate-<version>-windows-x64-setup.exe`:
+package in `dist-standalone/` into `Rally-Gate-Setup-<version>.exe`:
 a Start menu entry, an optional desktop icon, an uninstaller. It saves the user
 the unzipping, and double-clicking the launcher *inside* the zip, where it fails.
 
