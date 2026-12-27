@@ -20,3 +20,4 @@ export * from './auth';
 export * from './permissions';
 export * from './change';
 export * from './release';
+export * from './update';

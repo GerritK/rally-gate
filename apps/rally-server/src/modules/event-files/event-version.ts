@@ -8,8 +8,10 @@ import Database from 'better-sqlite3';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { apiError } from '../../common/api-error';
+import { RALLY_INFO_ID } from '../rally-info/rally-info.entity';
 import {
   eventsDir,
+  listEventFiles,
   listUpdateCopies,
   resolveEventFile,
   updateCopyPath,
@@ -97,6 +99,47 @@ export function assertNotNewer(
           params,
         ),
   );
+}
+
+/** Null when the file can't be read or is older than the status. */
+export function storedRallyStatus(dir: string, file: string): string | null {
+  return readEvent(dir, file, (db) => {
+    const row = db
+      .prepare('SELECT status FROM rally_info WHERE id = ?')
+      .get(RALLY_INFO_ID) as { status: string } | undefined;
+    return row?.status ?? null;
+  });
+}
+
+/** The events `version` can't open any more, because a newer one had them. */
+export function eventsNeedingNewerVersion(
+  dir: string,
+  version: string,
+): string[] {
+  return listEventFiles(dir)
+    .map(({ file }) => file)
+    .filter((file) => {
+      const stored = readEvent(dir, file, openedWith);
+      return !!stored && needsNewerVersion(stored, version);
+    });
+}
+
+function readEvent<T>(
+  dir: string,
+  file: string,
+  read: (db: Database.Database) => T,
+): T | null {
+  try {
+    // Not readonly, as in `prepareEventFile`.
+    const db = new Database(join(dir, file), { fileMustExist: true });
+    try {
+      return read(db);
+    } finally {
+      db.close();
+    }
+  } catch {
+    return null;
+  }
 }
 
 function isOpenable(path: string): boolean {

@@ -56,7 +56,13 @@ describe('NO_SCREEN', () => {
          process.exit(starts.length < 2 ? 75 : 0);`,
       );
       const run = spawnSync(process.execPath, [join(dir, 'start.js')], {
-        env: process.env,
+        env: {
+          ...process.env,
+          // For @rally-gate/shared, and away from this computer's own versions.
+          NODE_PATH: join(__dirname, '../../../../../node_modules'),
+          LOCALAPPDATA: dir,
+          HOME: dir,
+        },
       });
       expect(run.status).toBe(0);
       return readFileSync(log, 'utf8').trim().split(' ');

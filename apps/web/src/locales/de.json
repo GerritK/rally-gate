@@ -348,6 +348,26 @@
     "waitingTitle": "Noch keine Veranstaltung geöffnet",
     "waitingText": "Die Veranstaltung wird gerade am Server gewählt. Diese Seite öffnet sie dann von selbst."
   },
+  "update": {
+    "available": "Version {version} ist verfügbar",
+    "running": "Auf diesem Computer läuft {version}",
+    "changes": "Was sich geändert hat",
+    "start": "Aktualisieren",
+    "byHand": "Diese Version lässt sich nicht von hier aus installieren. Lade sie herunter und nimm ihren Ordner statt des alten. Deine Veranstaltungen bleiben.",
+    "download": "Herunterladen",
+    "progress": "Fortschritt der Aktualisierung",
+    "steps": {
+      "download": "Version {version} wird heruntergeladen…",
+      "unpack": "Version {version} wird entpackt…",
+      "restart": "Version {version} startet. Diese Seite kommt von selbst zurück."
+    },
+    "notStarted": "Version {version} ist nicht gestartet, deshalb läuft {running}. Keine Veranstaltung wurde verändert.",
+    "serverNotBack": "Der Server ist nicht zurück. Schau auf das Rally-Gate-Fenster am Server oder starte Rally Gate neu.",
+    "back": "Zurück zu {version}",
+    "backTitle": "Zurück zu {version}?",
+    "backText": "Mit {running} war keine Veranstaltung geöffnet, deshalb lassen sich alle mit {version} öffnen. Aktualisieren kannst du jederzeit wieder.",
+    "backTextEvents": "Diese Veranstaltungen waren mit {running} geöffnet und lassen sich mit {version} nicht öffnen: {events}. Importiere für jede ihre Kopie von vor der Aktualisierung aus dem Ordner Backups. Was seitdem eingegeben wurde, fehlt darin. Von einer mit {running} angelegten Veranstaltung gibt es keine Kopie."
+  },
   "events": {
     "delete": "Veranstaltung löschen",
     "deleteTitle": "{name} löschen?",
@@ -689,6 +709,11 @@
     "invitationNotFound": "Diese Einladung gibt es nicht mehr.",
     "deviceNotFound": "Dieses Gerät gibt es nicht mehr.",
     "foreignOrigin": "Abgelehnt: Diese Anfrage kam von einer anderen Webseite.",
+    "updateWhileRunning": "{file} läuft gerade. Öffne sie, schließe zuerst unter Einrichtung die Rallye ab und aktualisiere dann.",
+    "updateNotAvailable": "Diese Version wird nicht mehr angeboten. Lade die Seite neu.",
+    "updateDownloadFailed": "Der Download wurde nicht fertig. Es wurde nichts verändert. Prüfe die Internetverbindung und klicke dann noch einmal auf Aktualisieren.",
+    "updateNotGenuine": "Die heruntergeladene Datei ist nicht die veröffentlichte und wurde deshalb nicht installiert. Es wurde nichts verändert. Versuch es noch einmal, beim zweiten Mal in einem anderen Netz.",
+    "updateInstallFailed": "Die Aktualisierung ließ sich nicht entpacken ({reason}). Es wurde nichts verändert. Prüfe, ob auf dem Datenträger Platz ist, und klicke dann noch einmal auf Aktualisieren.",
     "stageNotActive": "{stage} ist nicht aktiv: Countdowns laufen nur auf einer aktiven Prüfung.",
     "notManualStart": "{stage} startet nicht per Countdown.",
     "entryAlreadyStarting": "Dieses Auto ist schon im Countdown, auf der Prüfung oder hat sie beendet. Für einen Neustart zuerst seinen Lauf annullieren.",

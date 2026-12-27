@@ -348,6 +348,26 @@
     "waitingTitle": "No event open yet",
     "waitingText": "The organiser is choosing the event on the server. This page opens it by itself."
   },
+  "update": {
+    "available": "Version {version} is available",
+    "running": "This computer runs {version}",
+    "changes": "What changed",
+    "start": "Update",
+    "byHand": "This version can't be installed from here. Download it and use its folder instead of the old one. Your events stay.",
+    "download": "Download",
+    "progress": "Update progress",
+    "steps": {
+      "download": "Downloading version {version}…",
+      "unpack": "Unpacking version {version}…",
+      "restart": "Starting version {version}. This page comes back by itself."
+    },
+    "notStarted": "Version {version} didn't start, so {running} is running. No event was changed.",
+    "serverNotBack": "The server isn't back. Look at the Rally Gate window on the server, or start Rally Gate again.",
+    "back": "Back to {version}",
+    "backTitle": "Back to {version}?",
+    "backText": "No event has been open in {running}, so all of them open in {version}. You can update again at any time.",
+    "backTextEvents": "These events were open in {running} and don't open in {version}: {events}. For each, import its copy from before the update from the Backups folder. It lacks everything entered since. An event created in {running} has no copy."
+  },
   "events": {
     "delete": "Delete event",
     "deleteTitle": "Delete {name}?",
@@ -689,6 +709,11 @@
     "invitationNotFound": "This invitation no longer exists.",
     "deviceNotFound": "This device no longer exists.",
     "foreignOrigin": "Refused: this request came from another web page.",
+    "updateWhileRunning": "{file} is running. Open it and close the rally under Setup first, then update.",
+    "updateNotAvailable": "This version is no longer on offer. Reload the page.",
+    "updateDownloadFailed": "The download didn't finish. Nothing was changed. Check the internet connection, then click Update again.",
+    "updateNotGenuine": "The downloaded file isn't the released one, so it was not installed. Nothing was changed. Try again, on another network if it happens twice.",
+    "updateInstallFailed": "The update could not be unpacked ({reason}). Nothing was changed. Check that the disk has space, then click Update again.",
     "stageNotActive": "{stage} isn't active: countdowns run only on an active stage.",
     "notManualStart": "{stage} doesn't start by countdown.",
     "entryAlreadyStarting": "This car is already counting down, on stage or has finished this stage. Void its run first for a re-run.",

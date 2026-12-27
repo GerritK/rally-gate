@@ -490,6 +490,8 @@ writing UI, check this list:
   `EventTable` (Open, Download and Delete in ⋮, Delete behind a
   confirmation; the open event only Download), `ImportEventButton` (asks
   before replacing an event of that name), `EventSwitchOverlay`.
+- `UpdateCard`: a newer version of the server with its progress, and the way
+  back to the previous one. The lobby.
 - `FormDialog`: every add/edit dialog (see Editing): saves on Enter, keeps
   a server error inside, asks before discarding, fullscreen on phones. The
   page passes the draft and a `save` that throws. A long form goes wide

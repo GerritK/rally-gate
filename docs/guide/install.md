@@ -81,10 +81,29 @@ a laptop only.
 
 ## Updating
 
-Download the new package and use it instead of the old folder. Your events
-are not in that folder (they are in `Documents/Rally Gate`), so they stay.
-While Rally Gate is in alpha a new version may not open an older event: finish
-a rally on the version you started it with.
+Start Rally Gate at home, with internet. If there is a newer version, **Choose
+an event** shows *Version 0.5.0 is available* under your events, with what
+changed. Click **Update**. The page shows the download and comes back by itself
+on the new version. Nothing updates without that click, and without internet
+you simply see nothing.
+
+- **Keep starting the same Rally Gate as before.** The new version is stored
+  separately on the laptop, and your old shortcut starts it. Don't delete the
+  folder you unzipped.
+- **Your events stay.** They are in *Documents → Rally Gate*.
+- **Not during a rally:** while the event you had open last is running, the
+  update is refused. Open it and choose *Close rally* under **Setup** first.
+- **If the new version doesn't start,** the old one comes back by itself after a
+  minute at most and says so. No event was changed.
+- **If a download fails,** nothing was changed. Click **Update** again.
+- If the page offers **Download** instead of *Update*, that version needs a new
+  package: download and unzip it, and use its folder instead of the old one.
+  You can always update this way too.
+
+**Back to 0.4.0**, in the same place, returns to the version you had before. The
+question before it names the events that have been open in the newer version:
+the older one doesn't open those any more, see below. An event created in the
+newer version has no copy to import, so download it first if you still need it.
 
 The first time a new version opens an event, it saves a copy of it under
 *Documents → Rally Gate → Backups*, named like *Eifel - before 0.5.0*. If that
