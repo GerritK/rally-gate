@@ -42,6 +42,14 @@ export function eventsDir(): string | null {
   return process.env.EVENTS_DIR || null;
 }
 
+/**
+ * Whether updates are offered with an event open too, not only in the lobby:
+ * nobody passes that on a machine without a screen (a Pi).
+ */
+export function updatesInEvent(): boolean {
+  return !!eventsDir() && process.env.NO_SCREEN === '1';
+}
+
 export function listEventFiles(dir: string): EventFile[] {
   return readdirSync(dir)
     .filter((file) => file.endsWith(EXTENSION))

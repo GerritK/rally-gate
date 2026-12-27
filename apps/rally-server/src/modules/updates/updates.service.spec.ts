@@ -14,6 +14,7 @@ import {
 } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { DataSource } from 'typeorm';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -280,6 +281,37 @@ describe('UpdatesService', () => {
       }) as Error,
     );
     expect(service.state().progress).toBeNull();
+  });
+
+  it('with an event open, waits for its stage, also one activated meanwhile', async () => {
+    mockVersion = 'v0.4.0';
+    setCurrent({ version: 'v0.4.0', previous: 'v0.4.0' });
+    release('v0.5.0');
+    service = new UpdatesService(
+      { emit } as unknown as EventEmitter2,
+      {} as DataSource,
+    );
+    jest.spyOn(service['logger'], 'error').mockImplementation(() => {});
+    await service.findUpdate();
+    const file = event('Eifel', 'SETUP', 'v0.4.0');
+    const db = new Database(join(dir, 'events', file));
+    db.exec('CREATE TABLE stage (id TEXT, status TEXT)');
+    service.start();
+    db.exec("INSERT INTO stage VALUES ('SD', 'ACTIVE')");
+    expect(await finished()).toBe('closeStageBeforeUpdate');
+    const refused = expect.objectContaining({
+      response: expect.objectContaining({
+        code: 'closeStageBeforeUpdate',
+      }) as unknown,
+    }) as Error;
+    expect(() => service.start()).toThrow(refused);
+    expect(() => service.back()).toThrow(refused);
+    db.exec("UPDATE stage SET status = 'CLOSED'");
+    db.close();
+    expect(emit).not.toHaveBeenCalled();
+    service.start();
+    expect(await finished()).toBeNull();
+    expect(emit).toHaveBeenCalledWith('app.restart');
   });
 
   it('goes back, naming the events opened since', () => {

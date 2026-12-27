@@ -19,6 +19,8 @@ import { SettingsModule } from './modules/settings/settings.module';
 import { StageRunsModule } from './modules/stage-runs/stage-runs.module';
 import { StagesModule } from './modules/stages/stages.module';
 import { StartOrderModule } from './modules/start-order/start-order.module';
+import { updatesInEvent } from './modules/event-files/event-files';
+import { UpdatesModule } from './modules/updates/updates.module';
 import { EntriesModule } from './modules/entries/entries.module';
 
 @Module({
@@ -45,6 +47,7 @@ import { EntriesModule } from './modules/entries/entries.module';
     StartOrderModule,
     EventFilesModule,
     ChangesModule,
+    ...(updatesInEvent() ? [UpdatesModule] : []),
   ],
   controllers: [AppController],
 })

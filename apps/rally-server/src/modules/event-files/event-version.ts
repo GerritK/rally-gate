@@ -3,7 +3,12 @@ import {
   HttpException,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { ApiErrorBody, ApiErrorCode, VERSION } from '@rally-gate/shared';
+import {
+  ApiErrorBody,
+  ApiErrorCode,
+  StageStatus,
+  VERSION,
+} from '@rally-gate/shared';
 import Database from 'better-sqlite3';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -85,7 +90,7 @@ export function assertNotNewer(
     version: stored.replace(/^v/, ''),
     running: VERSION.replace(/^v/, ''),
   };
-  const copy = listUpdateCopies(dir, file).find(isOpenable);
+  const copy = openableCopy(dir, file);
   throw new ConflictException(
     copy
       ? apiError(
@@ -101,6 +106,11 @@ export function assertNotNewer(
   );
 }
 
+/** The newest copy of `file` from before an update that this version can open. */
+export function openableCopy(dir: string, file: string): string | undefined {
+  return listUpdateCopies(dir, file).find(isOpenable);
+}
+
 /** Null when the file can't be read or is older than the status. */
 export function storedRallyStatus(dir: string, file: string): string | null {
   return readEvent(dir, file, (db) => {
@@ -109,6 +119,12 @@ export function storedRallyStatus(dir: string, file: string): string | null {
       .get(RALLY_INFO_ID) as { status: string } | undefined;
     return row?.status ?? null;
   });
+}
+
+export function hasActiveStage(dir: string, file: string): boolean {
+  return !!readEvent(dir, file, (db) =>
+    db.prepare('SELECT 1 FROM stage WHERE status = ?').get(StageStatus.ACTIVE),
+  );
 }
 
 /** The events `version` can't open any more, because a newer one had them. */

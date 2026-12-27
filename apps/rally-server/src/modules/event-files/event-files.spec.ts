@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -524,7 +525,17 @@ describe('opening an event with another version', () => {
     await expect(prepareCurrentEvent()).resolves.toMatchObject({
       code: 'eventNeedsNewerVersionOrCopy',
     });
+    // The copy as an event of its own, and that same one the next time.
+    const copy = 'Eifel - before 0.5.0.rallygate';
+    await expect(lobby().openCopy(FILE)).resolves.toEqual({ file: copy });
+    expect(resolveEventFile(dir)).toBe(copy);
+    eventDb(join(dir, 'Marked.rallygate'), 'Worked in');
+    renameSync(join(dir, 'Marked.rallygate'), join(dir, copy));
+    await lobby().openCopy(FILE);
+    expect(rallyName(join(dir, copy))).toBe('Worked in');
+    lobby().delete(copy, true);
     lobby().delete(FILE, true);
+    await expect(lobby().openCopy(FILE)).rejects.toMatchObject({ status: 404 });
     eventDb(join(dir, FILE));
     await openWith('v0.5.0');
     rmSync(join(dir, 'Backups'), { recursive: true });

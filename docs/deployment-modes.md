@@ -7,8 +7,9 @@ One codebase, two ways to run `rally-server`, switched by config
    browser; no Electron. On Windows it opens its ports in the firewall on
    first start (one UAC prompt), as port rules limited to the local subnet —
    Windows' own "allow node.exe" rule breaks under nvm-windows symlinks.
-2. **Headless** — `deploy/docker-compose.yml` with Postgres, on a Pi or mini PC,
-   managed through the same web UI.
+2. **Headless** — `deploy/docker-compose.yml` with Postgres, managed through the
+   same web UI. No installer uses it any more: a Pi runs the standalone package
+   ("On a Raspberry Pi").
 
 **Standalone on a laptop is the primary mode**: most clubs will run the
 event from a laptop they already have. It gets the polish (packages,
@@ -29,8 +30,8 @@ with `Rally Gate.exe`, a macOS `.zip` with `Rally Gate.command`, or a Linux
 `.tar.gz` with `rally-gate.sh`. No Windows installer for now: with ~100 files
 a zip unpacks quickly, and it needs no admin rights beyond the firewall
 prompt. What it costs: no Start menu entry, and Explorer lets a marshal
-double-click the launcher *inside* the zip, where it fails. CI builds all three
-(`.github/workflows/standalone.yml`, on a `v*` tag or by hand) and starts each
+double-click the launcher *inside* the zip, where it fails. CI builds all four,
+Linux for x64 and arm64 (`.github/workflows/standalone.yml`, on a `v*` tag or by hand) and starts each
 one as a smoke test.
 
 A package is a plain folder of ~100 files (~100MB, most of it the node
@@ -51,6 +52,36 @@ dashboard in the browser. The console shows only the dashboard URL, the event
 file, warnings and errors (`LOG_LEVEL=warn`; unset it for the full Nest log).
 Event files live in `~/Documents/Rally Gate/` (`EVENTS_DIR` overrides the
 folder); `DB_PATH` pins one file and turns switching off — see below.
+
+### On a Raspberry Pi
+
+`deploy/install-server-pi.sh` puts the Linux package on a 64-bit Raspberry Pi OS
+(Bookworm or newer, which CI tries the package on) or another Debian, as one
+systemd unit, `rally-gate-server`. Running it again updates it.
+
+| | |
+|---|---|
+| `/opt/rally-gate-server/versions/<version>`, `current` | what the installer unpacked: root's, the launcher always runs from here |
+| `/var/lib/rally-gate-server/events` | `EVENTS_DIR`: events, backups, `organiser.json`, `gate-keys.json` |
+| `/var/lib/rally-gate-server/program` | `RALLY_GATE_PROGRAM_DIR`: `current.json` and the versions updates put there |
+
+- **The package is checked against `release.json`** of the same release, by hash
+  only: script, package and manifest come from the same place over HTTPS.
+  `PACKAGE=<file>` installs a package from a file instead, unchecked, for
+  development and before there is a release.
+- **An update can't become root.** The unit runs as the system user
+  `rally-gate-server` with `NoNewPrivileges` and may write only below
+  `/var/lib/rally-gate-server`. Nothing root runs lies there: the unit and
+  `rally-gate-reset-admin` point to `/opt`.
+- **`NO_SCREEN=1`** makes it start straight into its event, print the setup QR
+  code, and offer updates under Setup ("Updating").
+- **It waits for the network** (`network-online.target`, a minute at most), since
+  `rally-server.local` is announced with the addresses it has when it starts.
+- **It never gives up:** started again 3 s after every crash. Stopping it isn't a
+  failure: `start.js` exits 0 once it was asked to.
+- **An installation from before, in Docker,** is stopped and loses its restart
+  policy, or it would take the ports at the next boot. Containers, volumes and
+  the clone stay.
 
 ### Updating
 
@@ -87,21 +118,36 @@ shortcuts point to it. Newer versions go into a folder per user, not under
   `restore` back and starts that version in the lobby, which says so
   (`RALLY_GATE_NOT_STARTED`). A power cut in between repeats the trial. A version
   is not blamed while another program holds the port.
+- **Without a screen** (`NO_SCREEN=1`) nobody passes the lobby, so Setup offers
+  the same (`updatesInEvent`), refused as well while a stage is active, checked
+  again after the download. The trial still runs in the lobby; then the launcher
+  ends that server and starts the version again, straight into the event. After
+  a trial that failed, the old version opens the event and Setup says so. A power
+  cut at any point ends in the event too: before `current.json` is replaced
+  nothing has changed, during the trial it is repeated, and after it the version
+  starts like any other. On Linux the unpacked files are synced to the disk before
+  `current.json` names them.
+- **What the trial doesn't show** is a version that runs but can't open this
+  event. Then the previous version starts, can't open it either (the newer one
+  had it), and waits in the lobby with the copy.
 - **The launcher runs the newer of its own version and `current.json`**, so a
   package downloaded by hand wins. A damaged `current.json` or version folder
   counts as none. A version that worked before and doesn't start any more is
   passed over for this start only, and Update installs it again.
 - **Back** is the same switch, with the same trial. The version left is
-  removed, so the way forward again is Update.
+  removed, so the way forward again is Update. The version gone back to refuses
+  the event that was open, so without a screen this ends in the lobby, which
+  offers the copy ("New / open event").
 - **`minLauncher`** in `release.json` newer than the launcher: the lobby links to
   the release instead of offering Update.
 
 A launcher stays in use for many versions. What it shares with them is therefore
-fixed: exit code 75, `current.json`, `LOBBY`, the `RALLY_GATE_*` variables,
+fixed: exit code 75, `current.json`, `LOBBY`, `NO_SCREEN`, the `RALLY_GATE_*` variables,
 `/api/version` and the paths inside a package.
 
 `node scripts/test-update.js` goes through all of it with a real package,
-throwaway keys and a local stand-in for GitHub. CI runs it on every release.
+throwaway keys and a local stand-in for GitHub, once as a laptop and once
+without a screen. CI runs it on every release.
 
 Nothing is code-signed: Windows SmartScreen and macOS Gatekeeper warn on
 first start (macOS: right-click → Open). No Intel Mac build.
@@ -139,7 +185,7 @@ several events live in one server at once, which isn't the requirement.
 ### New / open event
 
 The lobby (on starting the package) and Setup's event card create, open,
-delete, download and import events; the app bar always shows which one is open. Standalone only —
+delete, download and import events; the app bar always shows which one is open. Standalone only (a Pi included) —
 with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
 
 - **An event is a `.rallygate` file in `EVENTS_DIR`** (a SQLite database
@@ -195,7 +241,9 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   closing the rally; "Delete with backups" takes them along.
 - **An event a newer version had is refused** by Open and Import (409
   `eventNeedsNewerVersion`, or `eventNeedsNewerVersionOrCopy` naming the newest
-  copy this version can open). A restart straight into such an event, or one
+  copy this version can open). **Open the copy** then puts that copy into the
+  folder as an event of its own and opens it; the next time it opens the same
+  one, since it holds what was entered since. A restart straight into such an event, or one
   whose copy fails, starts the lobby instead, which says why (`notOpened`).
   Only a release refuses: a development build (`v0.4.0-3-gabc1234`, `dev`,
   `unknown`) opens every event, after a copy whenever the version differs. A

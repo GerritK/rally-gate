@@ -122,7 +122,8 @@ only (`auth.md` "Who sees what"), who may change what is `auth.md` too.
   stage is active), so it has no nav entry. The lobby shares their parts
   (`NewEventDialog`, `EventTable`, `ImportEventButton`, `EventSwitchOverlay`); a
   switch from Setup goes straight into the event, the lobby is for starting
-  the package only. Known gates are on Hardware,
+  the package only. A server without a screen skips the lobby, so there the
+  update (`UpdateCard`) is at the bottom of Setup too. Known gates are on Hardware,
   where gates are looked for.
 - **Switching events reloads the whole app** rather than refetching: every
   page holds the old event's data, and there is no store to reset.

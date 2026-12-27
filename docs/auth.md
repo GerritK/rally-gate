@@ -120,7 +120,7 @@ A login is a **device with a role**, not a person with a password.
 - **On the server machine itself** (`localhost`, checked on the socket
   address, never a header) the browser is always the organiser. That covers
   the standalone laptop with no password at all.
-- **From elsewhere** (headless, or a second laptop): one organiser password,
+- **From elsewhere** (a server on a Pi, headless, or a second laptop): one organiser password,
   hashed in `organiser.json` next to the event files, like `hardware.json`
   (headless: `CONFIG_DIR`, a volume in `deploy/docker-compose.yml`).
 - **In the lobby** (standalone, before an event is open,
@@ -138,10 +138,12 @@ A login is a **device with a role**, not a person with a password.
   the phone can create the first event; a laptop is its own organiser and
   prints no QR code. The same switch makes `start.js` skip the lobby
   when there is an event to go back into, e.g. after a power cut.
-- **Forgotten password:** standalone — set a new one on the laptop. Headless —
-  `npm run reset-admin` (or via `docker exec`) prints a new setup QR. It needs
-  the server's own `CONFIG_DIR` or `EVENTS_DIR`, and its user, or it writes an
-  `organiser.json` the server never reads or can't replace. No email reset;
+- **Forgotten password:** on a laptop, set a new one there. On a Pi,
+  `rally-gate-reset-admin` over SSH prints a new setup QR, offline too: the
+  installer's one-line script that runs the installed package's `reset-admin.js`
+  as the service user with the unit's `EVENTS_DIR`. Headless, `npm run
+  reset-admin` (or via `docker exec`), with the server's own `CONFIG_DIR` and its
+  user, or it writes an `organiser.json` the server never reads or can't replace. No email reset;
   the rally is offline.
 - A co-organiser gets an invitation with the Organiser role, so only one
   person ever knows the password.

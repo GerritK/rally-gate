@@ -81,7 +81,7 @@ function programFolder() {
     ? join(homedir(), 'Library', 'Application Support', 'Rally Gate')
     : join(homedir(), '.local', 'share', 'rally-gate');
 }
-const programDir = programFolder();
+const programDir = process.env.RALLY_GATE_PROGRAM_DIR || programFolder();
 const versionsDir = join(programDir, 'versions');
 const currentPath = join(programDir, 'current.json');
 
@@ -181,7 +181,7 @@ function portTaken() {
 
 async function supervise() {
   process.title = 'Rally Gate - close this window to stop the server';
-  printBanner();
+  if (process.env.NO_SCREEN !== '1') printBanner();
   // Not next to the program: on Windows that is Program Files, which isn't
   // writable, and event files should be somewhere a marshal can find and copy.
   // An explicit DB_PATH pins one file and turns switching off.
@@ -194,7 +194,8 @@ async function supervise() {
 
   let child;
   let stopping = false;
-  // Ctrl+C in the console reaches the server as well; exit after it, with its code.
+  // Ctrl+C in the console reaches the server as well; exit after it. Asked to
+  // stop, ending is no failure, whatever the server's exit code.
   process.on('SIGINT', () => {
     stopping = true;
   });
@@ -268,12 +269,14 @@ async function supervise() {
   // Only the first start asks for the lobby: a restart after a switch goes
   // straight into the chosen event. NO_SCREEN=1 (a Pi, set by its systemd unit)
   // never asks: after a power cut nobody is there to pick the event again. A
-  // version on trial always gets it, since no event is open there.
-  let lobby = process.env.NO_SCREEN !== '1';
+  // version on trial always gets it, since no event is open there; without a
+  // screen the event follows by itself.
+  const noScreen = process.env.NO_SCREEN === '1';
+  let lobby = !noScreen;
   for (;;) {
     const trial = !!current.restore;
     const exited = run(server, {
-      ...((lobby || trial || notStarted) && { LOBBY: '1' }),
+      ...((lobby || trial || (notStarted && !noScreen)) && { LOBBY: '1' }),
       ...(trial && { RALLY_GATE_TRIAL: '1' }),
       ...(notStarted && { RALLY_GATE_NOT_STARTED: notStarted }),
       // The open dashboard reloads itself; no second browser tab.
@@ -291,6 +294,11 @@ async function supervise() {
           delete current.restore;
           writeCurrent(current);
           await removeOldVersions(current);
+          if (noScreen && !stopping) {
+            child?.kill('SIGTERM');
+            await exited;
+            if (!stopping) continue;
+          }
         }
       } else {
         child?.kill('SIGKILL');
@@ -305,6 +313,7 @@ async function supervise() {
       }
     }
     const { code, signal } = await exited;
+    if (stopping) process.exit(0);
     if (code === RESTART_EXIT_CODE) {
       browserOpen = true;
       lobby = false;

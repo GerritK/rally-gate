@@ -67,17 +67,36 @@ instead.
 
 ## On a Raspberry Pi instead
 
-Possible, but the laptop gets the attention first. On a fresh Raspberry Pi OS
-Lite, logged in over SSH:
+Possible, but the laptop gets the attention first. You need the 64-bit
+Raspberry Pi OS Lite. On a fresh one, logged in over SSH:
 
 ```bash
 curl -fsSL https://github.com/GerritK/rally-gate/releases/latest/download/install-server-pi.sh | bash
 ```
 
-The dashboard is then at `http://rally-server.local:57430`. The installer
-shows a QR code to set the organiser password, since a Pi has no screen to be
-"this computer". A Pi keeps one event; creating and switching events works on
-a laptop only.
+It takes a few minutes and ends with a QR code: scan it with a phone on the same
+Wi-Fi and set the organiser password, since a Pi has no screen to be "this
+computer". The dashboard is then at `http://rally-server.local:57430`, and after
+logging in there you create the first event or import one.
+
+From then on the Pi works like the laptop, with these differences:
+
+- **It starts with the power**, and goes straight back into the event that was
+  open, also after a power cut. *Choose an event* only appears while there is
+  none, or when the event can't be opened.
+- **Events** are under **Setup** at any time: *New event*, and *Open event* with
+  the list, *Import*, *Download* and *Delete*. After switching to another
+  event, log in again with the organiser password.
+- **The copies after every stage** are on the Pi's SD card, in
+  `/var/lib/rally-gate-server/events/Backups`, which needs SSH to reach. Download
+  the event in the browser as well.
+- **[Updates](#updating)** are under **Setup**.
+- **Forgotten organiser password:** log in over SSH and run
+  `rally-gate-reset-admin`. It shows a new QR code. No internet needed.
+
+If this Pi ran an older Rally Gate with Docker, the installer stops that one for
+good and says so. Its data stays on the Pi, but its event can't be opened in the
+new one.
 
 ## Updating
 
@@ -100,10 +119,16 @@ you simply see nothing.
   package: download and unzip it, and use its folder instead of the old one.
   You can always update this way too.
 
+On a Raspberry Pi, the update is at the bottom of the **Setup** page, for the
+organiser. It also waits until no stage is active. The Pi is away for a minute or
+two and then back in the same event: on the new version or, if that didn't start,
+on the old one with a message on **Setup**. Running the installer again updates
+the Pi too.
+
 **Back to 0.4.0**, in the same place, returns to the version you had before. The
 question before it names the events that have been open in the newer version:
 the older one doesn't open those any more, see below. An event created in the
-newer version has no copy to import, so download it first if you still need it.
+newer version has no such copy, so download it first if you still need it.
 
 The first time a new version opens an event, it saves a copy of it under
 *Documents → Rally Gate → Backups*, named like *Eifel - before 0.5.0*. If that
@@ -111,6 +136,8 @@ copy can't be saved, for example because the disk is full, the event isn't
 opened and the message says why.
 
 An older version doesn't open an event that a newer one has had open. The
-message names the version you need. To go on with the older version, **Import**
-the copy it names: it holds the event as it was before the newer version, so
-nothing entered since then.
+message names the version you need. To go on with the older version, choose
+**Open the copy**: it holds the event as it was before the newer version, so
+nothing entered since then, and appears in the list as an event of its own. After
+**Back to**, a Raspberry Pi therefore waits on *Choose an event* with that
+button.

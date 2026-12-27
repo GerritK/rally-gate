@@ -1,5 +1,6 @@
-// Updates a packaged laptop server and goes back, with throwaway keys, a local
-// stand-in for GitHub, and its own ports and folders:
+// Updates a packaged server and goes back, first as a laptop, then as a machine
+// without a screen (a Pi), with throwaway keys, a local stand-in for GitHub, and
+// its own ports and folders:
 //   node scripts/test-update.js [dist-standalone/rally-gate-…]
 // The package must be of a release version; to get one locally, run every build
 // step with RALLY_GATE_VERSION=v0.9.0. The keys and addresses are replaced in
@@ -42,13 +43,12 @@ const pkg = resolve(
 );
 const temp = mkdtempSync(join(tmpdir(), 'rally-gate-update-'));
 const home = join(temp, 'home');
-const events = join(temp, 'events');
-const programDir = windows
+let events = join(temp, 'events');
+let programDir = windows
   ? join(home, 'Rally Gate')
   : mac
     ? join(home, 'Library/Application Support/Rally Gate')
     : join(home, '.local/share/rally-gate');
-const versions = join(programDir, 'versions');
 const log = [];
 
 const { privateKey, publicKey } = generateKeyPairSync('ec', {
@@ -156,7 +156,7 @@ const githubServer = createServer((req, res) => {
 });
 
 let launcher;
-function startLauncher(dir) {
+function startLauncher(dir, env = {}) {
   const command = windows
     ? 'Rally Gate.exe'
     : mac
@@ -172,6 +172,7 @@ function startLauncher(dir) {
       PORT: ports[0],
       MQTT_PORT: ports[1],
       NTP_PORT: ports[2],
+      ...env,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -258,6 +259,7 @@ async function main() {
   API = `http://127.0.0.1:${ports[0]}/api`;
   const installed = join(temp, 'installed');
   const good = archive(NEW, patched(NEW));
+  const broken = archive(BROKEN, 'process.exit(1);');
   copyPackage(installed, patched(builtVersion));
   const eifel = '2026-01-01 Eifel.rallygate';
 
@@ -312,7 +314,7 @@ async function main() {
     await update(NEW);
     await running(NEW, null);
     await until('its proof', async () => !current().restore);
-    assert.deepEqual(readdirSync(versions), [NEW.slice(1)]);
+    assert.deepEqual(readdirSync(join(programDir, 'versions')), [NEW.slice(1)]);
   });
 
   await step('switching events, and the next start, stay on it', async () => {
@@ -325,7 +327,7 @@ async function main() {
 
   await step("a version that doesn't start is rolled back", async () => {
     const before = current();
-    publish(BROKEN, archive(BROKEN, 'process.exit(1);'));
+    publish(BROKEN, broken);
     await update(BROKEN);
     await until(
       'the lobby to say so',
@@ -342,12 +344,76 @@ async function main() {
     await running(builtVersion, null);
     await until(
       'the other version to be removed',
-      async () => readdirSync(versions).length === 0,
+      async () => readdirSync(join(programDir, 'versions')).length === 0,
     );
     const refused = await api('/event/open', { file: eifel });
     assert.equal(refused.body.code, 'eventNeedsNewerVersionOrCopy');
     await api('/event', { name: 'Harz', date: '2026-01-02' });
     await running(builtVersion, '2026-01-02 Harz.rallygate');
+    await killLauncher();
+  });
+
+  // As the unit of install-server-pi.sh starts it, in empty folders.
+  events = join(temp, 'pi-events');
+  programDir = join(temp, 'pi-program');
+  const startPi = () =>
+    startLauncher(installed, {
+      NO_SCREEN: '1',
+      EVENTS_DIR: events,
+      RALLY_GATE_PROGRAM_DIR: programDir,
+    });
+
+  await step('no screen: refused while the open event is in use', async () => {
+    startPi();
+    await running(builtVersion, null);
+    await api('/event', { name: 'Eifel', date: '2026-01-01' });
+    await running(builtVersion, eifel);
+    publish(NEW, good);
+    assert.equal((await api('/update/available')).body.update.version, NEW);
+    await api('/rally-info/start', {});
+    const refused = await api('/update', {});
+    assert.equal(refused.body.code, 'updateWhileRunning');
+    await api('/rally-info/close', {});
+  });
+
+  await step('no screen: update, with the power cut in its trial', async () => {
+    await update(NEW);
+    await until('the switch', async () => current().restore);
+    await killLauncher();
+    assert.ok(current().restore, 'killed too late for this test');
+    startPi();
+    await running(NEW, eifel);
+    assert.deepEqual(current(), { version: NEW, previous: builtVersion });
+  });
+
+  await step('no screen: the next start goes into the event', async () => {
+    await killLauncher();
+    startPi();
+    await running(NEW, eifel);
+  });
+
+  await step("no screen: back in the event if it doesn't start", async () => {
+    const before = current();
+    publish(BROKEN, broken);
+    await update(BROKEN);
+    await until(
+      'the event to say so',
+      async () => (await api('/update')).body.notStarted === BROKEN,
+    );
+    await running(NEW, eifel);
+    assert.deepEqual(current(), before);
+  });
+
+  await step('no screen: going back, into the copy of the event', async () => {
+    assert.equal((await api('/update/back', {})).status, 202);
+    const { notOpened } = await until('the refusal', async () => {
+      const { body } = await api('/event');
+      return body.notOpened && body;
+    });
+    await running(builtVersion, null);
+    assert.equal(notOpened.code, 'eventNeedsNewerVersionOrCopy');
+    await api('/event/open-copy', { file: eifel });
+    await running(builtVersion, notOpened.params.copy);
   });
 }
 

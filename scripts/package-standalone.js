@@ -56,6 +56,15 @@ async function main() {
     join(app, 'rally-server/dist/main.js'),
   );
 
+  // For a server without a screen (deploy/install-server-pi.sh); a laptop sets a
+  // new password in its own browser.
+  if (platform === 'linux') {
+    await bundle(
+      join(root, 'apps/rally-server/dist/reset-admin.js'),
+      join(app, 'rally-server/dist/reset-admin.js'),
+    );
+  }
+
   // Only the runtime part of better-sqlite3: where npm compiled it from
   // source, the package also holds ~60MB of sources and objects.
   const sqlite = dirname(

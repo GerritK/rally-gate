@@ -3,6 +3,7 @@ export const RELEASE_TARGETS = [
   'windows-x64',
   'macos-arm64',
   'linux-x64',
+  'linux-arm64',
   'gate-pi',
   'xiao-s3',
   'xiao-c5',

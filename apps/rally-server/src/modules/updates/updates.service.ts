@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   ApiErrorBody,
@@ -23,10 +29,12 @@ import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
+import { DataSource } from 'typeorm';
 import { apiError } from '../../common/api-error';
 import { eventsDir, resolveEventFile } from '../event-files/event-files';
 import {
   eventsNeedingNewerVersion,
+  hasActiveStage,
   storedRallyStatus,
 } from '../event-files/event-version';
 import { LATEST_RELEASE_URL, RELEASES_URL } from './release-address';
@@ -53,16 +61,17 @@ interface Release {
 }
 
 /** Stops an update with a text for the organiser. */
-class UpdateError extends Error {
-  constructor(readonly body: ApiErrorBody) {
-    super(body.message);
+class UpdateError extends HttpException {
+  constructor(body: ApiErrorBody) {
+    super(body, 500);
   }
 }
 
 /**
  * Puts a newer version beside the running one and asks the launcher to switch.
- * Nothing here knows the lobby, but the caller has to make sure that no event is
- * open: the launcher starts the new version without one.
+ * The launcher tries that version in the lobby. In the lobby no event is open
+ * anyway; without a screen one is (`updatesInEvent`), and the launcher opens it
+ * again afterwards.
  */
 @Injectable()
 export class UpdatesService {
@@ -72,7 +81,11 @@ export class UpdatesService {
   private progress: UpdateState['progress'] = null;
   private error: ApiErrorBody | null = null;
 
-  constructor(private readonly emitter: EventEmitter2) {}
+  constructor(
+    private readonly emitter: EventEmitter2,
+    /** Only with an event open. */
+    @Optional() private readonly dataSource?: DataSource,
+  ) {}
 
   state(): UpdateState {
     const previous = this.previousVersion();
@@ -110,7 +123,7 @@ export class UpdatesService {
     if (!dir || !release || release.update.launcherTooOld) {
       throw notAvailable();
     }
-    assertNoRunningRally();
+    this.assertNotInUse();
     this.error = null;
     this.progress = {
       version: release.update.version,
@@ -120,7 +133,9 @@ export class UpdatesService {
     void this.install(dir, release).catch((err: unknown) => {
       this.progress = null;
       this.error =
-        err instanceof UpdateError ? err.body : installFailed(err as Error);
+        err instanceof HttpException
+          ? (err.getResponse() as ApiErrorBody)
+          : installFailed(err as Error);
       this.logger.error(this.error.message);
     });
   }
@@ -130,6 +145,7 @@ export class UpdatesService {
     const dir = programDir();
     const version = this.previousVersion();
     if (!dir || !version) throw notAvailable();
+    if (this.dataSource) this.assertNotInUse();
     this.switchTo(dir, { version });
   }
 
@@ -147,6 +163,8 @@ export class UpdatesService {
     }
     this.progress = { version, step: 'unpack', percent: 100 };
     await unpack(data, versionDir(dir, version));
+    // Again: with an event open, the rally went on during the download.
+    this.assertNotInUse();
     this.switchTo(dir, { version, previous: VERSION });
   }
 
@@ -191,6 +209,31 @@ export class UpdatesService {
     });
     this.progress = { version: next.version, step: 'restart', percent: 100 };
     this.emitter.emit('app.restart');
+  }
+
+  /** The rally is running, or a stage is active in the open event. */
+  private assertNotInUse(): void {
+    const dir = eventsDir();
+    const file = dir && resolveEventFile(dir);
+    if (!dir || !file) return;
+    if (storedRallyStatus(dir, file) === RallyStatus.RUNNING) {
+      throw new ConflictException(
+        apiError(
+          ApiErrorCode.UPDATE_WHILE_RUNNING,
+          `${file} is running: close the rally first`,
+          { file },
+        ),
+      );
+    }
+    // A shakedown or qualifying stage needs no running rally.
+    if (this.dataSource && hasActiveStage(dir, file)) {
+      throw new ConflictException(
+        apiError(
+          ApiErrorCode.CLOSE_STAGE_BEFORE_UPDATE,
+          'Close the active stage before updating',
+        ),
+      );
+    }
   }
 
   /** Null unless the launcher would really start it. */
@@ -283,20 +326,6 @@ async function findRelease(): Promise<Release | null> {
   };
 }
 
-function assertNoRunningRally(): void {
-  const dir = eventsDir();
-  const file = dir && resolveEventFile(dir);
-  if (file && storedRallyStatus(dir, file) === RallyStatus.RUNNING) {
-    throw new ConflictException(
-      apiError(
-        ApiErrorCode.UPDATE_WHILE_RUNNING,
-        `${file} is running: close the rally first`,
-        { file },
-      ),
-    );
-  }
-}
-
 /**
  * `target` appears complete or not at all. The launcher removes what a kill
  * leaves behind, after the next update that works.
@@ -319,6 +348,9 @@ async function unpack(data: Buffer, target: string): Promise<void> {
           : 'tar';
       await run(tar, ['-xf', archive, '-C', content]);
     }
+    // tar doesn't: after a power cut `current.json` could name a version whose
+    // files never reached the SD card.
+    if (process.platform === 'linux') await run('sync', []);
     const [folder] = await readdir(content);
     // One that didn't start, or that was left with "Back to".
     await rm(target, { recursive: true, force: true });
