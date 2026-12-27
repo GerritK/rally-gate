@@ -34,6 +34,7 @@ import {
   fetchStageRuns,
   type StageRun,
   type StageSplit,
+  type TimedSplit,
 } from './api/stage-runs';
 import { fetchStartOrder, type StartOrder } from './api/start-order';
 import { type Entry, fetchEntries } from './api/entries';
@@ -54,7 +55,20 @@ export function useLiveData(props: { stageId?: string }) {
   const gateAssignments = ref<GateAssignment[]>([]);
   const startOrder = ref<StartOrder | null>(null);
   const stageRuns = ref<StageRun[]>([]);
-  const splitsByRun = ref<Record<string, StageSplit[]>>({});
+  const rawSplits = ref<Record<string, StageSplit[]>>({});
+  /** Without a split the run's start, once corrected, lies after. */
+  const splitsByRun = computed(() => {
+    const byRun: Record<string, TimedSplit[]> = {};
+    for (const run of stageRuns.value) {
+      byRun[run.id] = (rawSplits.value[run.id] ?? [])
+        .map((split) => ({
+          ...split,
+          elapsedMs: Date.parse(split.timestamp) - Date.parse(run.startTime),
+        }))
+        .filter((split) => split.elapsedMs > 0);
+    }
+    return byRun;
+  });
   const pendingDetections = ref<DetectionEventRecord[]>([]);
   const awaitingDetections = ref<DetectionEventRecord[]>([]);
   /** Entries seen at a pre-start gate since their last run. */
@@ -114,8 +128,8 @@ export function useLiveData(props: { stageId?: string }) {
   }
 
   function upsertSplit(split: StageSplit) {
-    const splits = splitsByRun.value[split.stageRunId] ?? [];
-    splitsByRun.value[split.stageRunId] = [
+    const splits = rawSplits.value[split.stageRunId] ?? [];
+    rawSplits.value[split.stageRunId] = [
       ...splits.filter((s) => s.id !== split.id),
       split,
     ].sort((a, b) => a.splitIndex - b.splitIndex);
@@ -123,7 +137,7 @@ export function useLiveData(props: { stageId?: string }) {
 
   function removeStageRun({ id }: { id: string }) {
     stageRuns.value = stageRuns.value.filter((r) => r.id !== id);
-    delete splitsByRun.value[id];
+    delete rawSplits.value[id];
   }
 
   function applyDns({ entryId, stageId, dns }: DidNotStart & { dns: boolean }) {
@@ -158,7 +172,7 @@ export function useLiveData(props: { stageId?: string }) {
     if (!props.stageId) {
       startOrder.value = null;
       stageRuns.value = [];
-      splitsByRun.value = {};
+      rawSplits.value = {};
       atStartIds.value = [];
       dnsIds.value = [];
       return;
@@ -177,7 +191,7 @@ export function useLiveData(props: { stageId?: string }) {
     for (const split of splits) {
       (byRun[split.stageRunId] ??= []).push(split);
     }
-    splitsByRun.value = byRun;
+    rawSplits.value = byRun;
   }
 
   watch(() => props.stageId, loadStage);

@@ -37,6 +37,10 @@ export interface StageSplit {
   gateId: string;
   splitIndex: number;
   timestamp: string;
+}
+
+/** With its time since the run's start as that is now, corrections included. */
+export interface TimedSplit extends StageSplit {
   elapsedMs: number;
 }
 

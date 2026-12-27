@@ -138,6 +138,7 @@ describe('StageRunsService.findSplitsForStageAtIndex', () => {
       stageId: 's1',
       attempt: 2,
       voided: false,
+      startTime: new Date('2026-01-01T00:00:00.000Z'),
       finishTime: new Date(),
     };
     const voided = {
@@ -148,13 +149,14 @@ describe('StageRunsService.findSplitsForStageAtIndex', () => {
       voided: true,
       finishTime: new Date(),
     };
+    const timestamp = new Date('2026-01-01T00:00:02.000Z');
     const stageRuns = withFakeTransaction({
       find: jest.fn().mockResolvedValue([voided, surviving]),
     });
     const stageSplits = {
       find: jest.fn().mockResolvedValue([
-        { id: 's-voided', stageRunId: 'r1', splitIndex: 1, elapsedMs: 1_000 },
-        { id: 's-live', stageRunId: 'r2', splitIndex: 1, elapsedMs: 2_000 },
+        { id: 's-voided', stageRunId: 'r1', splitIndex: 1, timestamp },
+        { id: 's-live', stageRunId: 'r2', splitIndex: 1, timestamp },
       ]),
     };
     const service = new StageRunsService(

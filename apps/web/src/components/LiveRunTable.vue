@@ -3,7 +3,7 @@ import { StageRunStatus, StageStatus } from '@rally-gate/shared';
 import { formatStageDuration, t } from '@rally-gate/ui';
 import { computed } from 'vue';
 import { can } from '../api/auth';
-import type { StageRun, StageSplit } from '../api/stage-runs';
+import type { StageRun, TimedSplit } from '../api/stage-runs';
 import type { Stage } from '../api/stages';
 import type { StartOrder } from '../api/start-order';
 import { serverNow } from '../api/time';
@@ -26,7 +26,7 @@ const props = defineProps<{
   startOrder: StartOrder;
   rows: Row[];
   shakedown: boolean;
-  splitsByRun: Record<string, StageSplit[]>;
+  splitsByRun: Record<string, TimedSplit[]>;
   jumpStartToleranceMs: number;
   /** What a waiting row's button does, as in Up next; none without it. */
   startAction: 'countdown' | 'newSlot' | 'startNow' | null;

@@ -52,6 +52,7 @@ import { isUntouchedSlot } from './untouched-slot';
 export interface StageRunSplitPair {
   run: StageRun;
   split: StageSplit;
+  elapsedMs: number;
 }
 
 export interface StageRunCorrection {
@@ -1099,7 +1100,6 @@ export class StageRunsService {
       gateId,
       splitIndex,
       timestamp: at,
-      elapsedMs: at.getTime() - run.startTime.getTime(),
     });
     return this.stageSplits.save(split);
   }
@@ -1572,9 +1572,12 @@ export class StageRunsService {
     const runById = new Map(activeRuns.map((run) => [run.id, run]));
     // Dropping unmatched splits rather than asserting non-null: a pair with
     // no run would reach `getSplitClassification`, which reads `pair.run`.
+    // Likewise a split a corrected start now lies after: it would lead.
     return splits.flatMap((split) => {
       const run = runById.get(split.stageRunId);
-      return run ? [{ run, split }] : [];
+      if (!run) return [];
+      const elapsedMs = split.timestamp.getTime() - run.startTime.getTime();
+      return elapsedMs > 0 ? [{ run, split, elapsedMs }] : [];
     });
   }
 }

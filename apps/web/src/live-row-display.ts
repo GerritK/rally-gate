@@ -1,6 +1,6 @@
 import { StageRunStatus } from '@rally-gate/shared';
 import { t } from '@rally-gate/ui';
-import type { StageRun, StageSplit } from './api/stage-runs';
+import type { StageRun, TimedSplit } from './api/stage-runs';
 import { runStatusColor } from './format';
 import type { RowOf, RowState } from './live-rows';
 
@@ -13,7 +13,7 @@ export interface OnStageCar {
   run: StageRun;
   /** Split indices it has passed. */
   passed: Set<number>;
-  last?: StageSplit;
+  last?: TimedSplit;
   /** Behind the fastest at its last split. */
   gapMs?: number;
 }
