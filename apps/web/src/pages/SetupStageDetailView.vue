@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SubmitEventPromise } from 'vuetify';
 import { useLoad } from '../load';
 import LoadedPage from '../components/LoadedPage.vue';
 import { can } from '../api/auth';
@@ -19,6 +20,7 @@ import { fetchRallyInfo } from '../api/rally-info';
 import {
   combineDateAndTime,
   gateRoleLabel,
+  parseDay,
   required,
   STAGE_STATUS_DISPLAY,
   stageScoringLabel,
@@ -54,7 +56,9 @@ const minText = ref('');
 const firstStartText = ref('');
 /** Blank is the default. */
 const intervalText = ref('');
-const rallyDate = ref<string | undefined>();
+/** The stored first start's own day, else the rally's, else today. */
+const firstStartDay = ref<Date | null>(null);
+let rallyDay: Date | null = null;
 const { markSaved } = useUnsavedChanges(() =>
   stage.value
     ? [
@@ -64,6 +68,7 @@ const { markSaved } = useUnsavedChanges(() =>
         stage.value.startMode,
         expectedText.value,
         minText.value,
+        firstStartDay.value?.getTime(),
         firstStartText.value,
         intervalText.value,
       ]
@@ -97,13 +102,10 @@ const timetableLocked = computed(
   () => !stageEditable.value || !!stage.value?.startOrderFrozenAt,
 );
 
-/** Time only; the date is the first start's own, else the rally's, else today. */
 function firstStartIso(): string | null {
-  if (!firstStartText.value) return null;
-  const date =
-    stage.value?.firstStartTime ??
-    (rallyDate.value ? `${rallyDate.value}T00:00` : new Date());
-  return combineDateAndTime(date, firstStartText.value);
+  return firstStartText.value && firstStartDay.value
+    ? combineDateAndTime(firstStartDay.value, firstStartText.value)
+    : null;
 }
 const roleOptions = computed(() =>
   GATE_ROLES.map((role) => ({
@@ -146,6 +148,9 @@ function showStage(loaded: Stage) {
   stage.value = loaded;
   expectedText.value = toText(loaded.expectedDurationMs);
   minText.value = toText(loaded.minDurationMs);
+  firstStartDay.value = loaded.firstStartTime
+    ? new Date(loaded.firstStartTime)
+    : (rallyDay ?? new Date());
   firstStartText.value = formatClockTime(loaded.firstStartTime ?? undefined);
   intervalText.value = toText(loaded.slotIntervalMs);
   markSaved();
@@ -164,16 +169,13 @@ async function loadStage() {
     fetchStage(props.stageId),
     fetchGates().then((g) => (gates.value = g)),
     refreshAssignments(),
-    fetchRallyInfo().then((info) => (rallyDate.value = info?.date)),
+    fetchRallyInfo().then((info) => (rallyDay = parseDay(info?.date))),
   ]);
   showStage(loaded);
 }
 
-async function onSaveStage() {
-  if (!stage.value || savingStage.value) return;
-  if (durationRule(expectedText.value) !== true) return;
-  if (durationRule(minText.value) !== true) return;
-  if (intervalRule(intervalText.value) !== true) return;
+async function onSaveStage(event: SubmitEventPromise) {
+  if (savingStage.value || !(await event).valid || !stage.value) return;
   savingStage.value = true;
   try {
     showStage(
@@ -293,6 +295,13 @@ watch(() => props.stageId, load.reload);
             />
             <div class="rg-stage-row">
               <template v-if="timetable">
+                <v-date-input
+                  v-model="firstStartDay"
+                  :label="$t('stage.firstStartDay')"
+                  :rules="[required]"
+                  :readonly="!can('setup')"
+                  :disabled="timetableLocked"
+                />
                 <TimeInput
                   v-model="firstStartText"
                   :label="$t('stage.firstStart')"
@@ -500,7 +509,7 @@ watch(() => props.stageId, load.reload);
   align-items: start;
 }
 /* Times: the start mode with its long hint on a line of its own, the time
-   fields below side by side as they fit (four on a timetable). */
+   fields below side by side as they fit (five on a timetable). */
 .rg-start-mode {
   max-width: 640px;
 }

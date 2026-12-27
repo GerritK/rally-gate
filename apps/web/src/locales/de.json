@@ -499,6 +499,7 @@
     "times": "Zeiten",
     "startMode": "Startart",
     "firstStart": "Erster Start",
+    "firstStartDay": "Tag des ersten Starts",
     "slotInterval": "Intervall",
     "timetableFrozen": "Die Startliste ist mit diesen Zeiten eingefroren. In Live-Zeiten auftauen, um sie zu ändern.",
     "intervalRule": "Mindestens 1 Sekunde, eingegeben wie 1:00"

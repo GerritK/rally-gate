@@ -499,6 +499,7 @@
     "times": "Times",
     "startMode": "Start mode",
     "firstStart": "First start",
+    "firstStartDay": "Day of the first start",
     "slotInterval": "Interval",
     "timetableFrozen": "The start list is frozen with these times. Unfreeze it in Live timing to change them.",
     "intervalRule": "At least 1 second, typed like 1:00"

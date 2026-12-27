@@ -3,7 +3,7 @@ import { useLoad } from '../load';
 import LoadedPage from '../components/LoadedPage.vue';
 import { can } from '../api/auth';
 import { RallyStatus, StageStatus } from '@rally-gate/shared';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { useDisplay } from 'vuetify';
 import {
   createEvent,
@@ -30,12 +30,22 @@ import EventTable from '../components/EventTable.vue';
 import ImportEventButton from '../components/ImportEventButton.vue';
 import NewEventDialog from '../components/NewEventDialog.vue';
 import StatusChip from '../components/StatusChip.vue';
-import { isOnline, isReady, RALLY_STATUS_DISPLAY } from '../format';
+import {
+  isOnline,
+  isoDay,
+  isReady,
+  parseDay,
+  RALLY_STATUS_DISPLAY,
+} from '../format';
 import { preStartCheck, type CheckFinding } from '../pre-start-check';
 import { useUnsavedChanges } from '../unsaved-changes';
 import { notify, t, useConfirm } from '@rally-gate/ui';
 
-const rallyInfo = ref<RallyInfo>({ name: '', date: '', location: '' });
+const rallyInfo = ref<RallyInfo>({ name: '', date: null, location: '' });
+const rallyDay = computed({
+  get: () => parseDay(rallyInfo.value.date),
+  set: (day) => (rallyInfo.value.date = day ? isoDay(day) : null),
+});
 const saving = ref(false);
 const eventInfo = ref<EventInfo | null>(null);
 const newDialog = ref(false);
@@ -180,10 +190,11 @@ const load = useLoad(async () => {
             hide-details
             class="rg-field-min"
           />
-          <v-text-field
-            v-model="rallyInfo.date"
+          <v-date-input
+            v-model="rallyDay"
             :label="$t('setup.dateOptional')"
-            density="comfortable"
+            :readonly="!can('setup')"
+            clearable
             hide-details
             class="rg-field-min"
           />

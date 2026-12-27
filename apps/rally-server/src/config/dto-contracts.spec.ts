@@ -209,6 +209,23 @@ describe('server-owned fields are not settable through the API', () => {
   );
 });
 
+describe('rally date', () => {
+  it('is a day, or null to clear it', async () => {
+    for (const date of ['2026-10-03', null]) {
+      await expect(
+        transform(UpsertRallyInfoDto, { name: 'Rally', date }),
+      ).resolves.toMatchObject({ date });
+    }
+    // A timetable takes its day from it, and this isn't one.
+    expect(
+      await rejectionMessages(UpsertRallyInfoDto, {
+        name: 'Rally',
+        date: '03.10.2026',
+      }),
+    ).toContain('date must be YYYY-MM-DD');
+  });
+});
+
 describe('start modes', () => {
   it('accepts SLOT_SCHEDULE with a first start and interval', async () => {
     await expect(

@@ -25,7 +25,7 @@ Two choices per stage:
 | Choice | Options |
 |---|---|
 | How it counts | **Counts toward the overall** (a normal stage) · **Qualifying** (ranked on its own; can set the start order of the first stage) · **Not counted** (shakedown or trial: as many runs as a car likes, the fastest is ranked) |
-| How cars start | **Start gate** (the time runs from the car passing the start gate) · **Countdown** (a marshal starts a countdown per car; the time runs from zero) · **Timetable** (every car has a start time: first start plus an interval) |
+| How cars start | **Start gate** (the time runs from the car passing the start gate) · **Countdown** (a marshal starts a countdown per car; the time runs from zero) · **Timetable** (every car has a start time: first start, with its day, plus an interval) |
 
 Start simple: *Counts toward the overall* and *Start gate*.
 
