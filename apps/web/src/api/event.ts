@@ -1,7 +1,13 @@
-import type { ApiErrorBody } from '@rally-gate/shared';
+import { type ApiErrorBody, ApiErrorCode } from '@rally-gate/shared';
 import { t } from '@rally-gate/ui';
 import { ref } from 'vue';
-import { API_BASE, apiFetch, deleteRequest, postJson } from './client';
+import {
+  API_BASE,
+  ApiError,
+  apiFetch,
+  deleteRequest,
+  postJson,
+} from './client';
 
 export interface EventFile {
   file: string;
@@ -96,7 +102,11 @@ async function waitForEvent(file: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 500));
     try {
       if ((await fetchEventInfo()).file === file) return;
-    } catch {
+    } catch (err) {
+      // Open, but a password login ended with the lobby or the old event.
+      if (err instanceof ApiError && err.code === ApiErrorCode.LOGIN_REQUIRED) {
+        return;
+      }
       // still restarting
     }
   }

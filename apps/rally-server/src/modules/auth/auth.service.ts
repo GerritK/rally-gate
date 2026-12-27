@@ -17,17 +17,11 @@ import {
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { IsNull, Repository } from 'typeorm';
 import { apiError } from '../../common/api-error';
-import { eventsDir } from '../event-files/event-files';
 import { Device } from './device.entity';
 import { CreateInvitationDto } from './dto';
 import { Invitation } from './invitation.entity';
 import { LoginLimit } from './login-limit';
-import {
-  ensureSetupToken,
-  passwordSet,
-  setupInstructions,
-  verifyPassword,
-} from './organiser';
+import { passwordSet, printSetupLink, verifyPassword } from './organiser';
 
 /** Stored on every `ChangeRecord`; null is the server machine. */
 export const deviceOf = (principal: Principal) => principal.device?.id ?? null;
@@ -62,12 +56,8 @@ export class AuthService implements OnApplicationBootstrap {
     private readonly devices: Repository<Device>,
   ) {}
 
-  async onApplicationBootstrap() {
-    // The standalone laptop is the organiser by itself; a QR code in its
-    // console would only puzzle. Its password is set on the dashboard.
-    if (eventsDir() || passwordSet()) return;
-    // Not through the logger: the line has to survive LOG_LEVEL=warn.
-    console.log(await setupInstructions(ensureSetupToken()));
+  onApplicationBootstrap() {
+    return printSetupLink();
   }
 
   /** Null: an unknown, blocked or missing cookie. */

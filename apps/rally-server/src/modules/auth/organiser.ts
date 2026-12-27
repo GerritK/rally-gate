@@ -1,3 +1,5 @@
+import { UnauthorizedException } from '@nestjs/common';
+import { ApiErrorCode } from '@rally-gate/shared';
 import {
   randomBytes,
   scryptSync,
@@ -7,6 +9,7 @@ import {
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { toString as qrToString } from 'qrcode';
+import { apiError } from '../../common/api-error';
 import { lanAddresses, mdnsHost } from '../discovery/discovery.service';
 import { eventsDir } from '../event-files/event-files';
 
@@ -71,6 +74,16 @@ export function setupTokenMatches(token: string): boolean {
   return timingSafeEqual(digest(token), digest(setupToken));
 }
 
+/** The first password, from the setup link; 401 once one is set. */
+export function setFirstPassword(token: string, password: string): void {
+  if (!setupTokenMatches(token)) {
+    throw new UnauthorizedException(
+      apiError(ApiErrorCode.SETUP_LINK_INVALID, 'Setup link not valid'),
+    );
+  }
+  setPassword(password);
+}
+
 /**
  * Forgets the password and makes a new setup link: first start, or
  * `npm run reset-admin`. Keeps an existing link while no password is set, so
@@ -104,6 +117,18 @@ export function serverUrls(): string[] {
   const host = mdnsHost();
   const port = process.env.PORT ?? 57430;
   return [...(host ? [`http://${host}:${port}`] : []), ...lanUrls()];
+}
+
+/**
+ * On start, in an event and in the lobby. Not on a standalone laptop, which
+ * is the organiser by itself (its password is set on the dashboard), unless
+ * `NO_SCREEN=1` says it has no browser of its own (`deploy/standalone/start.js`).
+ */
+export async function printSetupLink(): Promise<void> {
+  if (eventsDir() && process.env.NO_SCREEN !== '1') return;
+  if (passwordSet()) return;
+  // Not through the logger: the line has to survive LOG_LEVEL=warn.
+  console.log(await setupInstructions(ensureSetupToken()));
 }
 
 /** Scanned off the live log, so the current IP is the safe choice. */

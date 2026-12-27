@@ -91,8 +91,13 @@ function supervise() {
     });
   };
   // Only this first start asks for the lobby: a restart after a switch goes
-  // straight into the chosen event.
-  start({ ...process.env, LOBBY: '1' });
+  // straight into the chosen event. NO_SCREEN=1 (a Pi, set by its systemd unit)
+  // never asks: after a power cut nobody is there to pick the event again.
+  start(
+    process.env.NO_SCREEN === '1'
+      ? process.env
+      : { ...process.env, LOBBY: '1' },
+  );
 
   // Ctrl+C in the console reaches the server as well; exit after it, with its code.
   process.on('SIGINT', () => {});

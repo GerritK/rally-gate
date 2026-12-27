@@ -133,10 +133,16 @@ A login is a **device with a role**, not a person with a password.
   logs in again. The server machine itself never needs to.
 - **First start:** while no password exists, the server logs a setup link as a
   terminal QR code (installer output, `journalctl`, `docker logs`); scan it,
-  set the password on the phone.
+  set the password on the phone. The link works until a password is set. A
+  standalone server logs it only with `NO_SCREEN=1`, then in the lobby too, so
+  the phone can create the first event; a laptop is its own organiser and
+  prints no QR code. The same switch makes `start.js` skip the lobby
+  when there is an event to go back into, e.g. after a power cut.
 - **Forgotten password:** standalone — set a new one on the laptop. Headless —
-  `npm run reset-admin` (or via `docker exec`) prints a new setup QR. No email
-  reset; the rally is offline.
+  `npm run reset-admin` (or via `docker exec`) prints a new setup QR. It needs
+  the server's own `CONFIG_DIR` or `EVENTS_DIR`, and its user, or it writes an
+  `organiser.json` the server never reads or can't replace. No email reset;
+  the rally is offline.
 - A co-organiser gets an invitation with the Organiser role, so only one
   person ever knows the password.
 

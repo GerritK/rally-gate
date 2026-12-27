@@ -9,11 +9,8 @@ import {
   Put,
   Req,
   Res,
-  UnauthorizedException,
 } from '@nestjs/common';
-import { ApiErrorCode } from '@rally-gate/shared';
 import type { Request, Response } from 'express';
-import { apiError } from '../../common/api-error';
 import { CurrentPrincipal, DEVICE_COOKIE, Private, Public } from './auth.guard';
 import { AuthService, type Principal } from './auth.service';
 import {
@@ -24,7 +21,7 @@ import {
   SetPasswordDto,
   SetupDto,
 } from './dto';
-import { serverUrls, setPassword, setupTokenMatches } from './organiser';
+import { serverUrls, setFirstPassword, setPassword } from './organiser';
 
 /**
  * No expiry: a marshal logged out mid-stage is worse than the remaining
@@ -91,12 +88,7 @@ export class AuthController {
   @Post('setup')
   @HttpCode(204)
   setup(@Body() body: SetupDto) {
-    if (!setupTokenMatches(body.token)) {
-      throw new UnauthorizedException(
-        apiError(ApiErrorCode.SETUP_LINK_INVALID, 'Setup link not valid'),
-      );
-    }
-    setPassword(body.password);
+    setFirstPassword(body.token, body.password);
   }
 
   /** Organiser only, e.g. on the standalone laptop after forgetting it. */
