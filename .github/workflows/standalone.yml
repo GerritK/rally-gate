@@ -7,12 +7,18 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+env:
+  # The tag itself on a release: `git describe` picks the wrong one when a
+  # commit carries two (v0.5.0-rc.1 and v0.5.0). Empty: git describe.
+  RALLY_GATE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
 jobs:
   tests:
     if: startsWith(github.ref, 'refs/tags/v')
     uses: ./.github/workflows/ci.yml
 
   package:
+    needs: gates
     strategy:
       fail-fast: false
       matrix:
@@ -21,6 +27,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       # The node running the packaging script is the one that ships.
       - uses: actions/setup-node@v7
@@ -32,6 +40,10 @@ jobs:
       - run: npm run build:shared
       - run: npm run build --workspace=@rally-gate/rally-server --workspace=@rally-gate/web
 
+      - uses: actions/download-artifact@v7
+        with:
+          name: gates
+          path: dist-gates
       - run: node scripts/package-standalone.js
 
       # Starts the packaged folder through its launcher, so a broken exe, a missing
@@ -72,7 +84,8 @@ jobs:
 
   # One image per supported board, merged from offset 0 (bootloader, partition
   # table, boot_app0, app) so esptool writes one file. It overwrites NVS with
-  # 0xFF, so the browser flasher gets it in parts (pages job).
+  # 0xFF, so the browser flasher gets it in parts (pages job). Beside it the app
+  # alone, which a gate can receive as an update.
   firmware:
     strategy:
       matrix:
@@ -94,9 +107,12 @@ jobs:
       - run: pio run -e ${{ matrix.env }}
       - run: |
           b=.pio/build/${{ matrix.env }}
-          mkdir -p "$GITHUB_WORKSPACE/dist-firmware"
+          version=${RALLY_GATE_VERSION:-$(git describe --tags --always)}
+          name=rally-gate-${version#v}-esp32-${{ matrix.name }}
+          mkdir -p "$GITHUB_WORKSPACE/dist-firmware" "$GITHUB_WORKSPACE/dist-update"
+          cp $b/firmware.bin "$GITHUB_WORKSPACE/dist-update/$name-update.bin"
           esptool --chip ${{ matrix.chip }} merge-bin \
-            -o "$GITHUB_WORKSPACE/dist-firmware/rally-gate-$(git describe --tags --always | sed "s/^v//")-esp32-${{ matrix.name }}.bin" \
+            -o "$GITHUB_WORKSPACE/dist-firmware/$name.bin" \
             ${{ matrix.bootloader }} $b/bootloader.bin 0x8000 $b/partitions.bin \
             0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
             0x10000 $b/firmware.bin
@@ -105,11 +121,91 @@ jobs:
           name: firmware-${{ matrix.name }}
           path: dist-firmware/*.bin
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: update-${{ matrix.name }}
+          path: dist-update/*.bin
+          if-no-files-found: error
+
+  gate-pi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # one version in every file name and in release.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:shared
+      - run: npm run build --workspace=@rally-gate/gate
+      - run: node scripts/package-gate.js
+
+      # Unpacked away from the repo, so a module missing in a bundle isn't found
+      # in its node_modules.
+      - name: Smoke test
+        run: |
+          dir="$RUNNER_TEMP/gate"
+          mkdir -p "$dir" "$RUNNER_TEMP/etc"
+          tar -xzf dist-gates/*.tar.gz -C "$dir" --strip-components=1
+          bash -n "$dir/deploy/setup-gate-pi.sh"
+          cd "$dir/apps/gate"
+          export GATE_CONFIG_FILE="$RUNNER_TEMP/etc/gate.env" CHRONY_SOURCE_DIR="$RUNNER_TEMP/etc"
+          export GATE_ID=SMOKE ADAPTER=simulated MQTT_HOST=127.0.0.1
+          node dist/agent/beep-cli.js hotspot
+          node dist/gate-config/main.js &
+          node dist/agent/main.js &
+          agent=$!
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://localhost:57439/ | grep -q '<div id="app"'
+          curl -fsS http://localhost:57439/api/fields | grep -q GATE_ID
+          sleep 3
+          kill -0 "$agent"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: update-pi
+          path: dist-gates/*.tar.gz
+          if-no-files-found: error
+
+  # The gate files with their own signed release.json, for the server packages:
+  # the release's one also lists those packages, so it can't be inside them. Apart
+  # from the builds, and without install scripts, so that no dependency's code
+  # runs next to the signing key.
+  gates:
+    needs: [gate-pi, firmware]
+    runs-on: ubuntu-latest
+    # The key lives in "release", which only v* tags may use, so a test build
+    # needs another environment (without anything in it) to run at all.
+    environment: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'test-build' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --workspace=@rally-gate/shared
+      - run: npm run build:shared
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: update-*
+          merge-multiple: true
+          path: dist-gates
+      - run: node scripts/sign-release.js dist-gates gate-pi xiao-s3 xiao-c5
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gates
+          path: dist-gates/*
+          if-no-files-found: error
 
   release:
-    needs: [tests, package, firmware]
+    needs: [tests, package, firmware, gates]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    environment: release
     permissions:
       contents: write
     steps:
@@ -117,10 +213,30 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --workspace=@rally-gate/shared
+      - run: npm run build:shared
       - uses: actions/download-artifact@v7
         with:
+          name: gates
+          path: dist
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: firmware-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      # Replaces the gates' release.json with the one over every file.
+      - run: node scripts/sign-release.js dist
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
       - run: |
           for script in install-gate-pi.sh install-server-pi.sh; do
             sed "s/^RELEASE=.*/RELEASE=\"\${RELEASE:-$GITHUB_REF_NAME}\"/" "deploy/$script" > "dist/$script"

@@ -59,6 +59,7 @@ npm run dev:gate-config-web  # its page on :57449
 Packages and headless:
 ```bash
 node scripts/package-standalone.js   # standalone package for this OS -> dist-standalone/ (build shared, rally-server, web first)
+node scripts/package-gate.js         # Pi gate package -> dist-gates/ (build shared, gate first); scripts/sign-release.js signs, docs/updates.md
 docker compose -f deploy/docker-compose.yml up                                       # headless, Postgres
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up      # + simulated gate-agents
 ```

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installed to /usr/local/sbin/rally-gate-net by install-gate-pi.sh, and the one
+# Installed to /usr/local/sbin/rally-gate-net by setup-gate-pi.sh, and the one
 # thing gate-config is allowed to run as root for networking.
 #
 # Why a wrapper instead of a sudoers rule for nmcli: a gate-config session opened

@@ -217,9 +217,11 @@ OTA isn't built yet; until then a gate is updated over USB-C (later:
 
 ## Installing
 
-Every release carries one merged image per supported board
-(`rally-gate-<version>-esp32-xiao-s3.bin` and `-xiao-c5.bin`, offset 0), and
-its job publishes `firmware/esp32-gate/install` to GitHub Pages with those
+Every release carries two images per supported board. The merged one
+(`rally-gate-<version>-esp32-xiao-s3.bin` and `-xiao-c5.bin`, offset 0) is for a
+first install over USB; `…-update.bin` is the app alone, signed through
+`release.json` and meant for updates from the dashboard ([updates.md](updates.md),
+not built yet). Its job publishes `firmware/esp32-gate/install` to GitHub Pages with those
 images: Chrome or Edge,
 USB-C, Install, nothing else on the laptop. It lives on Pages, not on the
 release, because Web Serial needs HTTPS and release assets can't be fetched

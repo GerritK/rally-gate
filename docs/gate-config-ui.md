@@ -13,7 +13,7 @@ repair. The ESP32 gate has no second process and accepts the opposite; see
 
 ## Configuration
 
-The systemd unit is written once by the installer and reads
+The systemd unit is written by `deploy/setup-gate-pi.sh` and reads
 `EnvironmentFile=/etc/rally-gate/gate.env`; gate-config owns that file. The file
 is written atomically (temp + rename), because gates lose power for real.
 
@@ -60,8 +60,8 @@ from exact sudoers commands, not root, because a session opened in the
 power-on window or on the hotspot needs no login, and what this service can do
 as root *is* the boundary. Both units run as the system user `rally-gate`, not
 as the installing one, which on Raspberry Pi OS may do anything as root. It owns
-`/etc/rally-gate`; the code in `/opt/rally-gate` belongs to the installing user,
-so the services can't change it:
+`/etc/rally-gate`; the code in `/opt/rally-gate` belongs to root (a development clone to the
+installing user), so the services can't change it:
 
 ```
 rally-gate ALL=(root) NOPASSWD: /usr/bin/systemctl restart rally-gate-agent
@@ -76,8 +76,8 @@ can corrupt the SD card. Like every change it needs a session ("Access").
 A lost connection afterwards is
 reported as expected.
 
-The installer runs `visudo -c` and removes an invalid drop-in, since a broken one
-locks out sudo.
+`setup-gate-pi.sh` runs `visudo -c` before it installs the drop-in, since a broken
+one locks out sudo.
 
 **Time source follows the server address.** gate-config writes
 `/run/chrony-rally/rally-server.sources` (at every start, since `/run` is wiped
@@ -151,8 +151,9 @@ The rules are in `docs/auth.md` "gate-config". One Express middleware in
 
 ## Build and testing
 
-Vue + Vuetify through `packages/ui`, like `apps/web`. Built on the gate by the
-installer; `vue-tsc` is skipped there for speed.
+Vue + Vuetify through `packages/ui`, like `apps/web`. Part of the
+release's gate package, already built. Only a development install builds it on
+the gate, without `vue-tsc`, which runs a Pi out of memory.
 
 OS calls: `apps/gate/CLAUDE.md`. `rally-gate-net` is tested against a fake
 `nmcli` (`gate-net.spec.ts`), so its decisions are covered and NetworkManager's

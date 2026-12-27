@@ -12,10 +12,10 @@
 # (see "Gate discovery & heartbeat" in docs/architecture.md).
 # Re-running it updates the gate; the prompts then default to its current
 # settings (/etc/rally-gate/gate.env), so pressing Enter keeps them.
-# The release copy has RELEASE pinned to its tag, so script and code match;
-# re-running a newer release's script updates to it. For development, the raw
-# copy of a branch with BRANCH=<name> follows that branch (unset: the clone's
-# branch, or master for a clone on a release):
+# The release copy has RELEASE pinned to its tag and installs that release's
+# gate package; re-running a newer release's script updates to it. For
+# development, the raw copy of a branch with BRANCH=<name> clones and builds
+# that branch on the Pi (unset: the clone's branch, or master):
 #   curl -fsSL https://raw.githubusercontent.com/GerritK/rally-gate/<name>/deploy/install-gate-pi.sh | BRANCH=<name> bash
 # Build/apt output is hidden unless a step fails; -v shows it all:
 #   curl -fsSL <url> | bash -s -- -v
@@ -31,7 +31,10 @@ done
 
 REPO_URL="${REPO_URL:-https://github.com/GerritK/rally-gate.git}"
 # Not under $HOME: that is closed to other users, and the services run as their own.
-INSTALL_DIR="${INSTALL_DIR:-/opt/rally-gate}"
+# versions/<version>/ holds the releases, source/ a development clone, and
+# `current` points to the one that runs. Fixed: deploy/setup-gate-pi.sh and the
+# units rely on it.
+INSTALL_DIR=/opt/rally-gate
 BRANCH="${BRANCH:-}"
 # Set by the release job on the copy it attaches (.github/workflows/standalone.yml).
 RELEASE="${RELEASE:-}"
@@ -77,6 +80,7 @@ AREA=0
 TASK=""
 STEP=0
 TOTAL_STEPS=8
+[ -z "$RELEASE" ] || TOTAL_STEPS=7 # nothing to build
 CURRENT_STEP=""
 cols() { local c; c="$(tput cols 2>/dev/null || echo 80)"; echo "${c:-80}"; }
 # Labels are cut to the terminal width: a line that wraps would make the
@@ -293,7 +297,11 @@ row "Emergency Wi-Fi" "rally-gate-$GATE_HOSTNAME  /  $HOTSPOT_PASSWORD"
 row "Clock module" "$(is_yes "$HAS_RTC" && echo "DS3231" || echo "none")"
 row "Install folder" "$INSTALL_DIR"
 echo
-note "Installing takes about 5–15 minutes and needs internet access."
+if [ -n "$RELEASE" ]; then
+  note "Installing takes a few minutes and needs internet access."
+else
+  note "Installing takes about 5–15 minutes and needs internet access."
+fi
 read -rp "  ${C_BOLD}${C_CYAN}?${C_RESET} ${C_BOLD}Start the installation?${C_RESET} ${C_DIM}[Y/n]${C_RESET}: " confirm < /dev/tty
 is_yes "${confirm:-y}" || { echo; note "Cancelled — nothing was changed."; exit 0; }
 
@@ -309,15 +317,9 @@ fi
 
 step "Preparing the system"
 # A fresh Pi OS image ships with empty apt lists, so every apt-get install
-# below (git, chrony, i2c-tools, and nodejs when nodesource doesn't run) needs
+# below (chrony, i2c-tools, and nodejs when nodesource doesn't run) needs
 # this.
 run "Updating package lists" sudo apt-get update
-# Pi OS Lite ships no git, and this script reaches the Pi through curl | bash
-# rather than from a clone — so nothing has pulled it in by the time the clone
-# below runs. Installed unconditionally: apt is a no-op when it is already
-# there, and a `command -v` guard only adds a branch that is wrong on the one
-# image that matters.
-run "Installing git" sudo apt-get install -y git
 id -u "$SERVICE_USER" >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
 # gpiod: the light-barrier adapter reads its GPIO pin through gpiomon.
 run "Installing sensor tools" sudo apt-get install -y gpiod
@@ -363,42 +365,53 @@ else
 fi
 
 step "Downloading Rally Gate"
-# This user's, not the services': they run the code but can't change it.
-sudo mkdir -p "$INSTALL_DIR"
-sudo chown -R "$USER": "$INSTALL_DIR"
-if [ -d "$INSTALL_DIR/.git" ]; then
-  # Not `pull`: it refuses on a rewritten upstream history or on a lockfile an
-  # older installer's `npm install` left modified. Nobody edits this clone on
-  # purpose — config lives in /etc, build output is gitignored.
-  run "Fetching the latest version" git -C "$INSTALL_DIR" fetch --tags --force
-  if [ -n "$RELEASE" ]; then
-    run "Switching to $RELEASE" git -C "$INSTALL_DIR" checkout -f --detach "refs/tags/$RELEASE"
-  else
-    # A clone on a release has no branch, so nothing to reset to.
-    if [ -z "$BRANCH" ] && ! git -C "$INSTALL_DIR" symbolic-ref -q HEAD >/dev/null; then
-      BRANCH=master
-    fi
-    if [ -n "$BRANCH" ]; then
-      run "Switching to $BRANCH" git -C "$INSTALL_DIR" checkout -f -B "$BRANCH" --track "origin/$BRANCH"
-    fi
-    run "Updating files" git -C "$INSTALL_DIR" reset --hard '@{u}'
-  fi
+# Root's, not the services': they run the code but can't change it.
+sudo mkdir -p "$INSTALL_DIR/versions"
+sudo chown root: "$INSTALL_DIR"
+if [ -n "$RELEASE" ]; then
+  CODE_DIR="$INSTALL_DIR/versions/${RELEASE#v}"
+  PACKAGE_FILE="$(mktemp)"
+  run "Downloading $RELEASE" curl -fsSL "${REPO_URL%.git}/releases/download/$RELEASE/rally-gate-${RELEASE#v}-gate-pi.tar.gz" -o "$PACKAGE_FILE"
+  # --no-same-owner: root's tar would give the files to the uid that packed them.
+  run "Unpacking" sudo sh -c '
+    set -e
+    rm -rf "$1.new"
+    mkdir "$1.new"
+    tar -xzf "$2" -C "$1.new" --strip-components=1 --no-same-owner
+    rm -rf "$1"
+    mv "$1.new" "$1"' sh "$CODE_DIR" "$PACKAGE_FILE"
+  rm -f "$PACKAGE_FILE"
 else
-  REF="${RELEASE:-$BRANCH}"
-  run "Downloading" git clone ${REF:+--branch "$REF"} "$REPO_URL" "$INSTALL_DIR"
-fi
+  CODE_DIR="$INSTALL_DIR/source"
+  # Pi OS Lite ships no git, and this script arrives through curl | bash.
+  run "Installing git" sudo apt-get install -y git
+  sudo mkdir -p "$CODE_DIR"
+  sudo chown -R "$USER": "$CODE_DIR"
+  if [ -d "$CODE_DIR/.git" ]; then
+    # Not `pull`: it refuses on a rewritten upstream history or on a lockfile an
+    # older installer's `npm install` left modified. Nobody edits this clone on
+    # purpose — config lives in /etc, build output is gitignored.
+    run "Fetching the latest version" git -C "$CODE_DIR" fetch --tags --force
+    if [ -n "$BRANCH" ]; then
+      run "Switching to $BRANCH" git -C "$CODE_DIR" checkout -f -B "$BRANCH" --track "origin/$BRANCH"
+    fi
+    run "Updating files" git -C "$CODE_DIR" reset --hard '@{u}'
+  else
+    run "Downloading" git clone ${BRANCH:+--branch "$BRANCH"} "$REPO_URL" "$CODE_DIR"
+  fi
 
-step "Building the gate software"
-cd "$INSTALL_DIR"
-# ci, not install: exactly what CI tested, and it never rewrites the lockfile —
-# which `install` did, leaving the clone dirty.
-# Only the gate's workspaces: the rest of the monorepo (rally-server's Nest,
-# TypeORM and native better-sqlite3, the dashboard) is about half the install
-# and never runs here. A new workspace the gate imports must be added here too.
-run "Installing dependencies" npm ci --workspace=@rally-gate/shared --workspace=@rally-gate/gate
-run "Building shared code" npm run build --workspace=@rally-gate/shared
-# build:deploy skips vue-tsc: it OOMs a Pi on the Vuetify types, and CI already typechecks.
-run "Building the gate service and its settings page" npm run build:deploy --workspace=@rally-gate/gate
+  step "Building the gate software"
+  cd "$CODE_DIR"
+  # ci, not install: exactly what CI tested, and it never rewrites the lockfile —
+  # which `install` did, leaving the clone dirty.
+  # Only the gate's workspaces: the rest of the monorepo (rally-server's Nest,
+  # TypeORM and native better-sqlite3, the dashboard) is about half the install
+  # and never runs here. A new workspace the gate imports must be added here too.
+  run "Installing dependencies" npm ci --workspace=@rally-gate/shared --workspace=@rally-gate/gate
+  run "Building shared code" npm run build --workspace=@rally-gate/shared
+  # build:deploy skips vue-tsc: it OOMs a Pi on the Vuetify types, and CI already typechecks.
+  run "Building the gate service and its settings page" npm run build:deploy --workspace=@rally-gate/gate
+fi
 
 step "Saving gate settings"
 # Config lives in a file, not in the unit: the gate config UI rewrites it at
@@ -422,69 +435,11 @@ sudo chown -R "$SERVICE_USER": /etc/rally-gate
 info "Settings saved to $GATE_ENV"
 
 step "Setting up background services"
-sudo tee /etc/systemd/system/rally-gate-agent.service >/dev/null <<EOF
-[Unit]
-Description=rally-gate gate-agent ($GATE_ID)
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=$INSTALL_DIR
-ExecStart=/usr/bin/node apps/gate/dist/agent/main.js
-EnvironmentFile=/etc/rally-gate/gate.env
-Restart=always
-# Without a delay, five failed starts in 10s make systemd give up for good — a
-# gate whose sensor or SDR was unplugged at boot would never come back.
-RestartSec=5
-# EXIT_CONFIG_INVALID (apps/gate/src/agent/exit-codes.ts): a setting in gate.env
-# breaks its rule. Restarting can't fix that, so the unit stays failed until
-# gate-config saves and starts it again; it also marks the field.
-RestartPreventExitStatus=3
-User=$SERVICE_USER
-# Lets the openstint adapter run its decoder SCHED_FIFO (chrt) without root.
-LimitRTPRIO=70
-# /run/rally-gate-agent: the decoder's latest status, read by gate-config.
-# Removed when the agent stops, so a stopped decoder reads as no status at all.
-RuntimeDirectory=rally-gate-agent
-
-[Install]
-WantedBy=multi-user.target
-EOF
-
 # The rally ports sit in Linux's ephemeral range (32768-60999): reserved, no outgoing
 # connection can hold one. Same full list as install-server-pi.sh: one value,
 # so a server and a gate on one Pi must not overwrite each other's ports.
 echo 'net.ipv4.ip_local_reserved_ports = 57430-57432,57439' | sudo tee /etc/sysctl.d/60-rally-gate.conf >/dev/null
 sudo sysctl -q -p /etc/sysctl.d/60-rally-gate.conf
-
-# A separate unit from gate-agent on purpose: gate-agent restarts forever, so a
-# bad setting turns into a crash loop — and a config UI hosted inside it would
-# die with the thing it exists to repair, leaving SSH as the only way in. See
-# docs/gate-config-ui.md.
-sudo tee /etc/systemd/system/rally-gate-config.service >/dev/null <<EOF
-[Unit]
-Description=rally-gate gate config UI
-After=network.target
-
-[Service]
-Type=simple
-WorkingDirectory=$INSTALL_DIR/apps/gate
-ExecStart=/usr/bin/node dist/gate-config/main.js
-Restart=always
-RestartSec=5
-User=$SERVICE_USER
-# Port 80 only redirects to 57439 — it is what phones probe to detect a captive
-# portal. The capability lets a non-root service bind it, and nothing else.
-Environment=CAPTIVE_PORT=80
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-# chrony's sourcedir, created owned by User= since gate-config writes the time
-# source there. Preserved so a gate-config restart doesn't drop the source.
-RuntimeDirectory=chrony-rally
-RuntimeDirectoryPreserve=yes
-
-[Install]
-WantedBy=multi-user.target
-EOF
 
 # The other half of the captive portal: NetworkManager's hotspot dnsmasq reads
 # this directory, so on the hotspot (and only there) every name resolves to the
@@ -499,86 +454,20 @@ run "Installing emergency Wi-Fi support" sudo apt-get install -y dnsmasq-base iw
 sudo mkdir -p /etc/NetworkManager/dnsmasq-shared.d
 echo 'address=/#/10.42.0.1' | sudo tee /etc/NetworkManager/dnsmasq-shared.d/rally-gate-captive.conf >/dev/null
 
-# Networking goes through a wrapper rather than a sudoers rule for nmcli, whose
-# arguments vary and so would need a wildcard. That grant is effectively a root
-# shell for whoever gets into the service — `nmcli connection import type openvpn`
-# runs that file's up-script as root — where this one fixes every argument but
-# the SSID and password. See the header of deploy/rally-gate-net.
-sudo install -m 0755 "$INSTALL_DIR/deploy/rally-gate-net" /usr/local/sbin/rally-gate-net
-
-# Status sounds from outside the agent: the hotspot watchdog (root) and the
-# settings page's power-off, which runs as $SERVICE_USER already. No root needed.
-sudo tee /usr/local/bin/rally-gate-beep >/dev/null <<EOF
-#!/bin/sh
-if [ "\$(id -u)" = 0 ]; then
-  exec runuser -u $SERVICE_USER -- /usr/bin/node $INSTALL_DIR/apps/gate/dist/agent/beep-cli.js "\$@"
-fi
-exec /usr/bin/node $INSTALL_DIR/apps/gate/dist/agent/beep-cli.js "\$@"
-EOF
-sudo chmod 0755 /usr/local/bin/rally-gate-beep
-
-# Exact commands rather than a blanket rule: on the hotspot and right after
-# power-on a session needs no pass, so what the services can do as root is the
-# boundary.
-sudo tee /etc/sudoers.d/rally-gate-config >/dev/null <<EOF
-$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart rally-gate-agent
-$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
-$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
-$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
-$SERVICE_USER ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
-EOF
-sudo chmod 0440 /etc/sudoers.d/rally-gate-config
-# A malformed sudoers file locks out sudo entirely, so check before trusting it.
-sudo visudo -cf /etc/sudoers.d/rally-gate-config >/dev/null || {
-  warn "Permission file invalid, removing it — the settings page can't restart the gate"
-  sudo rm -f /etc/sudoers.d/rally-gate-config; }
-
-# Reachability before the gate has a network — the state the config page is
-# most needed in. Also the recovery path *after* a network that used to work
-# stops working (wrong password, moved out of range, a different router at the
-# next event), which is the difference between a gate a marshal can rescue and
-# one that needs a keyboard.
-sudo tee /etc/systemd/system/rally-gate-hotspot.service >/dev/null <<'EOF'
-[Unit]
-Description=rally-gate hotspot fallback
-After=NetworkManager.service
-Wants=NetworkManager.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/rally-gate-net watchdog
-EOF
-
-sudo tee /etc/systemd/system/rally-gate-hotspot.timer >/dev/null <<'EOF'
-[Unit]
-Description=rally-gate hotspot fallback check
-
-[Timer]
-# How long a network may take to associate, or be gone, is counted in these
-# runs: RAISE_AFTER_CHECKS in rally-gate-net.
-OnBootSec=30s
-OnUnitActiveSec=30s
-AccuracySec=5s
-
-[Install]
-WantedBy=timers.target
-EOF
-
-sudo systemctl daemon-reload
-# `enable` then `restart`, not `enable --now`: --now leaves an already-running
-# unit alone, so re-running this installer after an update would rebuild
-# dist/ and keep serving the old code — silently, which is the worst kind. The
-# README tells a marshal to update by re-running this script, so it has to
-# actually take effect. `restart` starts a stopped unit too, so one line covers
-# both a fresh install and an upgrade.
-run "Starting the gate service" sh -c 'sudo systemctl enable rally-gate-agent && sudo systemctl restart rally-gate-agent'
-run "Starting the settings page" sh -c 'sudo systemctl enable rally-gate-config && sudo systemctl restart rally-gate-config'
-if command -v nmcli >/dev/null; then
-  run "Enabling emergency Wi-Fi" sudo systemctl enable --now rally-gate-hotspot.timer
-else
-  # Pi OS Bookworm ships NetworkManager; an older image or a gate wired by
-  # Ethernet has none, and the watchdog would just fail every 30s.
-  warn "No NetworkManager on this Pi — emergency Wi-Fi is not available"
+run "Selecting this version" sudo sh -c 'ln -sfn "$1" "$2.new" && mv -T "$2.new" "$2"' sh "$CODE_DIR" "$INSTALL_DIR/current"
+# Units, permissions, rally-gate-net and the beep command belong to the version.
+run "Setting up this version" sudo bash "$CODE_DIR/deploy/setup-gate-pi.sh"
+# `restart`, because the setup only enables: a running unit would silently keep
+# serving the old code after an update. It starts a stopped unit too.
+run "Starting the gate service" sudo systemctl restart rally-gate-agent
+run "Starting the settings page" sudo systemctl restart rally-gate-config
+# Pi OS Bookworm ships NetworkManager; an older image or a gate wired by
+# Ethernet has none.
+command -v nmcli >/dev/null || warn "No NetworkManager on this Pi — emergency Wi-Fi is not available"
+# Installers up to v0.3.0 had their clone right here. Nothing uses it any more.
+if [ -d "$INSTALL_DIR/.git" ]; then
+  run "Removing the old installation" sudo find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 \
+    ! -name versions ! -name source ! -name current -exec rm -rf {} +
 fi
 
 step "Setting up clock sync"
@@ -662,6 +551,10 @@ if is_yes "$HAS_RTC"; then
   info "DS3231 clock module enabled"
 fi
 is_yes "$SET_HOSTNAME" || is_yes "$HAS_RTC" || info "Nothing to change"
+
+# What an update checks before it offers itself: everything only this installer
+# can bring is there (docs/updates.md "On a Pi").
+sudo install -m 0644 "$CODE_DIR/deploy/gate-system-level" "$INSTALL_DIR/system-level"
 
 CURRENT_STEP="Installation complete" TASK=""
 if [ "$LIVE" = 1 ]; then

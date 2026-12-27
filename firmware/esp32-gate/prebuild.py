@@ -2,6 +2,7 @@
 # page, gzipped, so one OTA image always carries its own page.
 import base64
 import gzip
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -11,7 +12,7 @@ Import("env")
 # Same stamp as packages/shared/write-version.js, so the dashboard's version
 # mismatch check compares like with like.
 try:
-    version = subprocess.check_output(
+    version = os.environ.get("RALLY_GATE_VERSION") or subprocess.check_output(
         ["git", "describe", "--tags", "--always", "--dirty"], text=True
     ).strip()
 except Exception:

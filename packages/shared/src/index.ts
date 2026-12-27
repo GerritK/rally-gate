@@ -19,3 +19,4 @@ export * from './rally';
 export * from './auth';
 export * from './permissions';
 export * from './change';
+export * from './release';
