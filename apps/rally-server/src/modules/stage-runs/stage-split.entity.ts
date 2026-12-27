@@ -15,9 +15,8 @@ export class StageSplit {
   @Column()
   splitIndex: number;
 
+  /** The split time is this minus the run's start, never stored: a corrected
+   *  start would leave it wrong. */
   @Column({ type: Date })
   timestamp: Date;
-
-  @Column()
-  elapsedMs: number;
 }

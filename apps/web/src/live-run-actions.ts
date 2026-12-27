@@ -39,8 +39,6 @@ export function useRunActions(
 ) {
   const {
     entries,
-    stageRuns,
-    splitsByRun,
     dnsIds,
     jumpStartPenaltyTypeId,
     penalties,
@@ -241,8 +239,7 @@ export function useRunActions(
 
   async function deleteRun(run: StageRun) {
     await deleteStageRun(run.id);
-    stageRuns.value = stageRuns.value.filter((r) => r.id !== run.id);
-    delete splitsByRun.value[run.id];
+    removeStageRun(run);
   }
 
   return {

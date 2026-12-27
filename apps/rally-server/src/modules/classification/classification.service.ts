@@ -235,16 +235,14 @@ export class ClassificationService {
       await this.stageRunsService.findSplitsForStageAtIndex(stageId, splitIndex)
     ).filter((pair) => inClass(pair.run.entryId));
     const entryById = byId(entries);
-    const sorted = [...pairs].sort(
-      (a, b) => a.split.elapsedMs - b.split.elapsedMs,
-    );
-    const leaderMs = sorted[0]?.split.elapsedMs ?? 0;
+    const sorted = [...pairs].sort((a, b) => a.elapsedMs - b.elapsedMs);
+    const leaderMs = sorted[0]?.elapsedMs ?? 0;
     return sorted.map((pair, index) => ({
       position: index + 1,
       ...rowOf(entryById, pair.run.entryId),
       splitIndex,
-      elapsedMs: pair.split.elapsedMs,
-      gapMs: pair.split.elapsedMs - leaderMs,
+      elapsedMs: pair.elapsedMs,
+      gapMs: pair.elapsedMs - leaderMs,
       stageRunStatus: deriveStageRunStatus(pair.run),
     }));
   }

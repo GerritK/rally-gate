@@ -203,6 +203,22 @@ describe('DNF and DNS', () => {
       expect(await runs.findSplitsForStageAtIndex('SS1', 1)).toEqual([]);
     });
 
+    it('ranks a split from the corrected start, and not one before it', async () => {
+      const run = await runs.startRun('v1', 'SS1', at(0));
+      await runs.recordSplit('v1', 'SS1', 'SPLIT', 1, at(30));
+      const splitTimes = async () =>
+        (await classification.getSplitClassification('SS1', 1)).map(
+          (row) => row.elapsedMs,
+        );
+      expect(await splitTimes()).toEqual([30_000]);
+
+      await runs.correctRun(run.id, { startTime: at(10).toISOString() }, null);
+      expect(await splitTimes()).toEqual([20_000]);
+
+      await runs.correctRun(run.id, { startTime: at(40).toISOString() }, null);
+      expect(await splitTimes()).toEqual([]);
+    });
+
     it('is cleared by a finish typed in by correction', async () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
       await runs.markDnf(run.id, null);
@@ -284,7 +300,6 @@ describe('DNF and DNS', () => {
         gateId: 'SPLIT',
         splitIndex: 1,
         timestamp: at(60),
-        elapsedMs: 30_000,
       });
       for (const entryId of ['v1', 'v2']) {
         await expect(runs.markDns(entryId, 'SS2', null)).rejects.toMatchObject({

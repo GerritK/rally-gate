@@ -108,7 +108,6 @@ describe('timestamp precision through sqlite', () => {
       gateId: 'SPLIT1',
       splitIndex: 1,
       timestamp: at,
-      elapsedMs: 12_345,
     });
     const detection = await dataSource
       .getRepository(DetectionEventRecord)

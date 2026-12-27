@@ -214,9 +214,10 @@ time, which depends on having no counting run, not on the label.
 
 One row per (stage run, split gate), recorded on a `stage_split` detection while
 the entry has an active run on that stage. `splitIndex` is copied from the
-assignment, `elapsedMs` is time since `startTime`. Duplicates are ignored. Split
-classification ranks by `elapsedMs` and includes runs still `STARTED`, which is
-what makes it a live leaderboard.
+assignment. Duplicates are ignored. The split time is `timestamp - startTime`,
+computed when read and never stored, so it follows a corrected start; a split
+the corrected start lies after is left out. Split classification includes runs
+still `STARTED`, which is what makes it a live leaderboard.
 
 ## Notional times
 
