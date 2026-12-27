@@ -35,7 +35,7 @@ changing the code. Commands and the codebase's standing rules are in the root
 | [decoder-adapters.md](decoder-adapters.md) | light barrier, transponder loop, buzzer, wiring, gate clock policy |
 | [gate-config-ui.md](gate-config-ui.md) | the settings page on a gate, Wi-Fi and hotspot |
 | [esp32-gate.md](esp32-gate.md) | the ESP32 NFC gate: hardware, firmware, flashing |
-| [updates.md](updates.md) | concept: updating the server and gates from the dashboard |
+| [updates.md](updates.md) | updating the server and gates from the dashboard: how, why it is safe, signing keys |
 | [frontend-structure.md](frontend-structure.md) | the dashboard's routes and the decisions behind them |
 | [design-system.md](design-system.md) | colour, type, layout, status, confirmation and print rules |
 | [development-roadmap.md](development-roadmap.md) | standing rules, what is built, what is next, what waits |
