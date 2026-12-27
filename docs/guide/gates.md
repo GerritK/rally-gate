@@ -99,6 +99,8 @@ On **Hardware**, each gate shows:
 - **Clock**: *In sync* is what you want. Stage times compare the clocks of two
   gates, so this matters. *Imprecise* or *Out of sync* right after switching
   on usually settles within a minute or two.
+- **No decoder**: a newly installed gate doesn't know yet what it senses with.
+  Choose its **Decoder** on its settings page; until then it detects nothing.
 - **Last read**: drive a car through, and the passing shows here with the car
   it matched. Do this with every gate and every transponder before the rally.
 

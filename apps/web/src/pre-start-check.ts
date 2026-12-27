@@ -24,6 +24,8 @@ export interface CheckGate {
   name: string;
   online: boolean;
   ready: boolean;
+  /** No decoder chosen on the gate: it senses nothing. */
+  simulated: boolean;
 }
 export interface CheckEntry {
   startNumber: number;
@@ -98,6 +100,11 @@ export function preStartCheck(input: {
   if (offline.length) add(false, 'gatesOffline', { gates: names(offline) });
   const unsynced = planned.filter((g) => g.online && !g.ready);
   if (unsynced.length) add(false, 'gatesUnsynced', { gates: names(unsynced) });
+
+  const simulated = planned.filter((g) => g.simulated);
+  if (simulated.length) {
+    add(false, 'gatesSimulated', { gates: names(simulated) });
+  }
 
   const bare = entries.filter((e) => e.transponders.length === 0);
   if (bare.length) add(false, 'noTransponder', { numbers: numbers(bare) });

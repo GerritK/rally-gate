@@ -459,7 +459,8 @@ writing UI, check this list:
 - `EntryDialog`, `EntryStatusActions` (next step direct, the rest in ⋮;
   only Disqualify asks), `TransponderList`/`TransponderFields`, `FlagPicker`.
 - `StatusChip` (any `*_DISPLAY` map), `ClockTime` (a time with its hand-set
-  mark), `ManualMark`, `GateOnlineChip`, `GateVersion`, `GateClockChips`.
+  mark), `ManualMark`, `GateOnlineChip`, `GateSimulatedChip`,
+  `GateVersion`, `GateClockChips`.
 - `TableLegend`: see Tooltips, legends and links.
 - `RowLink`: see Tables.
 - `LoadedPage`, `LoadError`, `EmptyRow`: a page's first load and its

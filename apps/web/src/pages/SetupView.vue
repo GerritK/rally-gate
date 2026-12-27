@@ -88,6 +88,7 @@ async function onStart() {
       name: g.name,
       online: isOnline(g, serverNow.value),
       ready: isReady(g, serverNow.value),
+      simulated: g.capabilities === 'simulated',
     })),
     entries,
     anyClass: classes.length > 0,
