@@ -111,11 +111,9 @@ One line each; the linked doc has the detail. History is in git.
   once a light exists.
 - **GPS/PPS per gate** — waiting on hardware (`decoder-adapters.md` "Hardware
   notes").
-- **Gate updates from the server** — rally WiFi is closed, so gates can't reach
-  GitHub in the field; rally-server has to distribute the update. Never
-  automatic: a manual "update now" outside active stages, tagged releases
-  only — an unattended pull of master mid-event is the failure `CLAUDE.md`
-  warns about.
+- **Updates from the dashboard** — the server from GitHub, then the gates from
+  the server, since rally WiFi is closed. Never automatic, tagged releases
+  only. Concept and order of work: `updates.md`.
 - **Gate supply voltage** — optional `supplyVoltage` + `supplyWarnBelow` in
   the heartbeat, the dashboard compares. The threshold lives on the gate
   (gate-config), since the battery is gate hardware like `BEAM_EDGE` — no

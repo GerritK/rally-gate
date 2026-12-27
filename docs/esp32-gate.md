@@ -213,7 +213,7 @@ build would not fit as it is (3.2 MB gzipped, mostly MDI and every font
 subset), which is the other reason the page is hand-styled HTML.
 
 OTA isn't built yet; until then a gate is updated over USB-C (later:
-`development-roadmap.md` "Gate updates from the server").
+`updates.md`).
 
 ## Installing
 
