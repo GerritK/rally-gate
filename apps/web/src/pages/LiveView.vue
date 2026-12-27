@@ -6,7 +6,12 @@ import LiveStageHeader from '../components/LiveStageHeader.vue';
 import OnStageCard from '../components/OnStageCard.vue';
 import type { Row } from '../live-row-display';
 import { buildRows, countStates } from '../live-rows';
-import { GateRole, StageStatus, StartMode } from '@rally-gate/shared';
+import {
+  GateRole,
+  StageRunStatus,
+  StageStatus,
+  StartMode,
+} from '@rally-gate/shared';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { can, session } from '../api/auth';
@@ -87,7 +92,7 @@ const splitIndices = computed(() =>
 const bestSplitMs = computed(() => {
   const best = new Map<number, number>();
   for (const run of stageRuns.value) {
-    if (run.voided) continue;
+    if (run.voided || run.status === StageRunStatus.DNF) continue;
     for (const split of splitsByRun.value[run.id] ?? []) {
       best.set(
         split.splitIndex,
