@@ -83,8 +83,8 @@ See [Install the server](install.md#on-a-laptop).
 
 **Forgotten organiser password.**
 On the server laptop itself you never need it: open the dashboard there and
-set a new one under *Setup → Access*. For a server on a Pi, see
-[auth.md](../auth.md#the-organiser).
+set a new one under *Setup → Access*. On a Pi, log in
+over SSH and run `rally-gate-reset-admin`: it shows a new QR code to scan.
 
 **Spectators can't open the public page.**
 A guest Wi-Fi is cut off from the timing network on purpose. Either set the

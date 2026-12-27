@@ -101,7 +101,7 @@ describe('start.js and versions', () => {
       readFileSync(join(programDir, 'current.json'), 'utf8'),
     ) as unknown;
 
-  function start() {
+  function start(env: NodeJS.ProcessEnv = {}) {
     launcher = spawn(process.execPath, [join(dir, 'start.js')], {
       env: {
         ...process.env,
@@ -109,6 +109,7 @@ describe('start.js and versions', () => {
         USERPROFILE: dir,
         EVENTS_DIR: dir,
         PORT: String(port),
+        ...env,
       },
       stdio: 'ignore',
     });
@@ -184,6 +185,54 @@ describe('start.js and versions', () => {
     start();
     await untilStarted('v0.4.0 lobby not v0.5.0');
     expect(current()).toEqual(trialOf5.restore);
+  });
+
+  describe('without a screen', () => {
+    const noScreen = { NO_SCREEN: '1' };
+
+    it('tries a version in the lobby, then opens the event with it', async () => {
+      start(noScreen);
+      await untilStarted('v0.4.0');
+      install('0.5.0');
+      setCurrent(trialOf5);
+      await end(75);
+      await untilStarted('v0.4.0', 'v0.5.0 lobby trial', 'v0.5.0');
+      expect(current()).toEqual({ version: 'v0.5.0', previous: 'v0.4.0' });
+    });
+
+    it.each(['crash', 'hang'] as const)(
+      'opens the event with the old version after one that would %s',
+      async (how) => {
+        install('0.5.0', how);
+        setCurrent(trialOf5);
+        start(noScreen);
+        await untilStarted('v0.5.0 lobby trial', 'v0.4.0 not v0.5.0');
+        expect(current()).toEqual(trialOf5.restore);
+      },
+    );
+
+    it('keeps its versions where RALLY_GATE_PROGRAM_DIR says', async () => {
+      programDir = join(dir, 'elsewhere');
+      install('0.5.0');
+      setCurrent({ version: 'v0.5.0', previous: 'v0.4.0' });
+      start({ ...noScreen, RALLY_GATE_PROGRAM_DIR: programDir });
+      await untilStarted('v0.5.0');
+    });
+
+    // Windows has no SIGTERM: kill() ends the launcher itself.
+    (process.platform === 'win32' ? it.skip : it)(
+      'ends without a failure when it is stopped, also during a trial',
+      async () => {
+        install('0.5.0', 'hang');
+        setCurrent(trialOf5);
+        start(noScreen);
+        await until(() => starts().length === 1);
+        launcher?.kill('SIGTERM');
+        await until(() => launcher?.exitCode === 0);
+        expect(starts()).toEqual(['v0.5.0 lobby trial']);
+        expect(current()).toEqual(trialOf5);
+      },
+    );
   });
 
   it('tries its own version too, and returns to the newer one', async () => {

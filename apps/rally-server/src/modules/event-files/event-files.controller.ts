@@ -45,6 +45,13 @@ export class EventFilesController {
     return this.eventFilesService.open(body.file);
   }
 
+  /** The copy from before an update, of an event this version can't open. */
+  @Post('open-copy')
+  @HttpCode(202)
+  openCopy(@Body() body: OpenEventDto) {
+    return this.eventFilesService.openCopy(body.file);
+  }
+
   /** Organiser only, like every change: a file is the whole event. */
   @Post('import')
   importEvent(@Query() query: ImportEventDto, @Req() req: Request) {

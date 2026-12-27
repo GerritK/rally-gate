@@ -37,11 +37,13 @@ import {
   rallyBackupPath,
   resolveEventFile,
   stageBackupPath,
+  updatesInEvent,
   writeCurrentEventFile,
 } from './event-files';
 import {
   assertNotNewer,
   copyDatabase,
+  openableCopy,
   prepareEventFile,
   stampNewEventFile,
 } from './event-version';
@@ -53,6 +55,8 @@ export interface EventInfo {
   /** What a restart would open: the lobby's "Continue with". */
   last: string | null;
   switchable: boolean;
+  /** Whether `/update` is there although an event is open. */
+  updatesInEvent: boolean;
   /** `backups`: how many copies Delete can take along. */
   events: (EventFile & { backups: number })[];
   /** Why the server started in the lobby instead of the event it should
@@ -84,6 +88,7 @@ export class EventFilesService {
       file: this.currentFile(),
       last: dir && resolveEventFile(dir),
       switchable: dir !== null,
+      updatesInEvent: updatesInEvent(),
       events: dir
         ? listEventFiles(dir).map((event) => ({
             ...event,
@@ -151,6 +156,34 @@ export class EventFilesService {
     // Here and not only on the restart, so a refusal leaves this event open.
     await prepareEventFile(dir, file);
     return this.switchTo(dir, file);
+  }
+
+  /**
+   * Opens the copy of `file` from before an update, for a `file` this version
+   * refuses. As an event of its own, and again the same one the next time: it
+   * holds what was entered since.
+   */
+  async openCopy(file: string): Promise<{ file: string }> {
+    const dir = await this.switchableDir();
+    this.assertListed(dir, file);
+    const copy = openableCopy(dir, file);
+    if (!copy) {
+      throw new NotFoundException(
+        apiError(ApiErrorCode.EVENT_FILE_NOT_FOUND, `No copy of ${file}`, {
+          file,
+        }),
+      );
+    }
+    const name = basename(copy);
+    if (!isEventFile(dir, name)) {
+      const db = new Database(copy, { readonly: true, fileMustExist: true });
+      try {
+        await copyDatabase(db, join(dir, name));
+      } finally {
+        db.close();
+      }
+    }
+    return this.open(name);
   }
 
   /**

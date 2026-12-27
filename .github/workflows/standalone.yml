@@ -22,8 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is Apple Silicon; there is no Intel Mac build.
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        # macos-latest is Apple Silicon; there is no Intel Mac build. The arm one
+        # is the server on a Pi.
+        os: [windows-latest, macos-latest, ubuntu-latest, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -71,6 +72,17 @@ jobs:
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"name":"Smoke","date":"2026-01-01"}' http://localhost:57430/api/event
           up '2026-01-01 Smoke.rallygate'
           echo "packaged rally-server is up and switches events"
+
+      # Bookworm is the oldest Raspberry Pi OS supported, and its glibc is older
+      # than the runner's: node and the SQLite addon have to load there too.
+      - name: Runs on Debian Bookworm
+        if: runner.os == 'Linux'
+        run: |
+          bash -n deploy/install-server-pi.sh
+          docker run --rm -v "$PWD/dist-standalone:/dist:ro" debian:bookworm-slim sh -c '
+            cd /dist/rally-gate-*/app
+            ./node -e "new (require(\"better-sqlite3\"))(\":memory:\")"
+            EVENTS_DIR=/tmp ./node rally-server/dist/reset-admin.js | grep "/login?setup="'
 
       # Only a release can be updated, so nothing to try on a build by hand.
       - name: Update and go back

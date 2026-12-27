@@ -149,8 +149,7 @@ In short:
    pair the gates, print invitations for the marshals, then activate a stage
    and watch the times come in.
 
-A server on a Raspberry Pi instead of a laptop (Docker and PostgreSQL, one
-event per Pi):
+A server on a Raspberry Pi (64-bit Raspberry Pi OS Lite) instead of a laptop:
 
 ```bash
 curl -fsSL https://github.com/GerritK/rally-gate/releases/latest/download/install-server-pi.sh | bash

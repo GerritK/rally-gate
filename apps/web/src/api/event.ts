@@ -25,6 +25,8 @@ export interface EventInfo {
   last: string | null;
   /** False when the event is fixed by config (DB_PATH, Postgres, dev loop). */
   switchable: boolean;
+  /** Whether updates are offered here too, not only in the lobby. */
+  updatesInEvent: boolean;
   events: EventFile[];
   /** Why the server is in the lobby instead of the event it should have
    *  opened. */
@@ -44,6 +46,11 @@ export function createEvent(input: {
 
 export function openEvent(file: string): Promise<{ file: string }> {
   return postJson('/event/open', { file });
+}
+
+/** The copy from before an update, of an event this version refuses. */
+export function openEventCopy(file: string): Promise<{ file: string }> {
+  return postJson('/event/open-copy', { file });
 }
 
 /** A consistent copy, also of the open event; organiser only. */

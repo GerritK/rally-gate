@@ -6,7 +6,7 @@ import { ApiError } from '../api/client';
 import {
   createEvent,
   fetchEventInfo,
-  openEvent,
+  openEventCopy,
   switchEvent,
   type EventInfo,
 } from '../api/event';
@@ -18,6 +18,7 @@ import ImportEventButton from '../components/ImportEventButton.vue';
 import NewEventDialog from '../components/NewEventDialog.vue';
 import UpdateCard from '../components/UpdateCard.vue';
 import { eventName, versionName } from '../format';
+import { useOpenEvent } from '../open-event';
 
 /**
  * The standalone package's first start, before any event is open: the
@@ -32,7 +33,10 @@ async function load() {
   info.value = await fetchEventInfo();
 }
 
-const onOpen = (file: string) => switchEvent(() => openEvent(file), '/live');
+const open = useOpenEvent();
+const onOpen = (file: string) => open(file, '/live');
+const onOpenCopy = (file: string) =>
+  switchEvent(() => openEventCopy(file), '/live');
 
 /** Anything but "no event open" means the organiser has picked one. */
 async function checkOpen() {
@@ -117,7 +121,20 @@ onUnmounted(() => {
           :text="
             $t(`errors.${info.notOpened.code}`, info.notOpened.params ?? {})
           "
-        />
+        >
+          <template
+            v-if="
+              info.last &&
+              info.notOpened.code ===
+                ApiErrorCode.EVENT_NEEDS_NEWER_VERSION_OR_COPY
+            "
+            #append
+          >
+            <v-btn variant="tonal" @click="onOpenCopy(info.last)">
+              {{ $t('events.openCopy') }}
+            </v-btn>
+          </template>
+        </v-alert>
         <p :class="{ 'mb-4': info.last }">{{ $t('lobby.hint') }}</p>
         <v-btn
           v-if="info.last"

@@ -2,13 +2,12 @@
 import { useLoad } from '../load';
 import LoadedPage from '../components/LoadedPage.vue';
 import { can } from '../api/auth';
-import { RallyStatus, StageStatus } from '@rally-gate/shared';
+import { RallyStatus, StageStatus, type UpdateState } from '@rally-gate/shared';
 import { computed, ref } from 'vue';
 import { useDisplay } from 'vuetify';
 import {
   createEvent,
   fetchEventInfo,
-  openEvent,
   switchEvent,
   type EventInfo,
 } from '../api/event';
@@ -25,18 +24,23 @@ import {
 } from '../api/rally-info';
 import { fetchStages } from '../api/stages';
 import { serverNow } from '../api/time';
+import { fetchUpdateState } from '../api/update';
+import { serverVersion } from '../api/version';
 import EventSwitchOverlay from '../components/EventSwitchOverlay.vue';
 import EventTable from '../components/EventTable.vue';
 import ImportEventButton from '../components/ImportEventButton.vue';
 import NewEventDialog from '../components/NewEventDialog.vue';
 import StatusChip from '../components/StatusChip.vue';
+import UpdateCard from '../components/UpdateCard.vue';
 import {
   isOnline,
   isoDay,
   isReady,
   parseDay,
   RALLY_STATUS_DISPLAY,
+  versionName,
 } from '../format';
+import { useOpenEvent } from '../open-event';
 import { preStartCheck, type CheckFinding } from '../pre-start-check';
 import { useUnsavedChanges } from '../unsaved-changes';
 import { notify, t, useConfirm } from '@rally-gate/ui';
@@ -48,6 +52,8 @@ const rallyDay = computed({
 });
 const saving = ref(false);
 const eventInfo = ref<EventInfo | null>(null);
+/** Only on a server without a screen, where nobody passes the lobby. */
+const updateState = ref<UpdateState | null>(null);
 const newDialog = ref(false);
 const openDialog = ref(false);
 const { markSaved } = useUnsavedChanges(() => rallyInfo.value);
@@ -135,9 +141,10 @@ async function onSave() {
   }
 }
 
+const openEvent = useOpenEvent();
 function onOpen(file: string) {
   openDialog.value = false;
-  return switchEvent(() => openEvent(file));
+  return openEvent(file);
 }
 
 async function loadEvents() {
@@ -149,11 +156,26 @@ const load = useLoad(async () => {
   if (existing) rallyInfo.value = existing;
   markSaved();
   await loadEvents();
+  if (eventInfo.value?.updatesInEvent && can('setup')) {
+    updateState.value = await fetchUpdateState();
+  }
 });
 </script>
 
 <template>
   <LoadedPage :load="load">
+    <v-alert
+      v-if="updateState?.notStarted"
+      type="error"
+      variant="tonal"
+      class="mb-6"
+      :text="
+        $t('update.notStarted', {
+          version: versionName(updateState.notStarted),
+          running: versionName(serverVersion),
+        })
+      "
+    />
     <v-card class="mb-6">
       <v-card-item>
         <v-card-title>{{ $t('setup.event') }}</v-card-title>
@@ -345,6 +367,9 @@ const load = useLoad(async () => {
         <v-card-text>{{ $t('access.hint') }}</v-card-text>
       </v-card>
     </div>
+
+    <!-- Last, because GitHub answers late: nothing above may move then. -->
+    <UpdateCard v-if="updateState" v-model="updateState" class="mt-6" />
 
     <NewEventDialog
       v-model="newDialog"

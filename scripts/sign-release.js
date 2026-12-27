@@ -22,6 +22,7 @@ const FILE_SUFFIX = {
   'windows-x64': 'windows-x64.zip',
   'macos-arm64': 'macos-arm64.zip',
   'linux-x64': 'linux-x64.tar.gz',
+  'linux-arm64': 'linux-arm64.tar.gz',
   'gate-pi': 'gate-pi.tar.gz',
   'xiao-s3': 'esp32-xiao-s3-update.bin',
   'xiao-c5': 'esp32-xiao-c5-update.bin',

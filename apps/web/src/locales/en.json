@@ -353,7 +353,7 @@
     "running": "This computer runs {version}",
     "changes": "What changed",
     "start": "Update",
-    "byHand": "This version can't be installed from here. Download it and use its folder instead of the old one. Your events stay.",
+    "byHand": "This version can't be installed from here. Download it and use its folder instead of the old one, or on a Raspberry Pi run the installer again. Your events stay.",
     "download": "Download",
     "progress": "Update progress",
     "steps": {
@@ -366,9 +366,11 @@
     "back": "Back to {version}",
     "backTitle": "Back to {version}?",
     "backText": "No event has been open in {running}, so all of them open in {version}. You can update again at any time.",
-    "backTextEvents": "These events were open in {running} and don't open in {version}: {events}. For each, import its copy from before the update from the Backups folder. It lacks everything entered since. An event created in {running} has no copy."
+    "backTextEvents": "These events were open in {running} and don't open in {version}: {events}. Opening one offers its copy from before the update, which lacks everything entered since. An event created in {running} has no copy."
   },
   "events": {
+    "openCopy": "Open the copy",
+    "openCopyTitle": "Open the copy instead?",
     "delete": "Delete event",
     "deleteTitle": "Delete {name}?",
     "deleteText": "The event file is deleted for good, with every stage, entry and time in it. Download it first to keep a copy.",
@@ -691,7 +693,7 @@
     "gateInStartedStage": "Gate {gate} is used on stages that have started ({stages}) and can't be deleted.",
     "gateHasAssignments": "Gate {gate} is still assigned to stages.",
     "closeStageBeforePowerOff": "A stage is active. Close it before shutting down the gates.",
-    "closeStageBeforeUpdate": "A stage is active. Close it before updating the gates.",
+    "closeStageBeforeUpdate": "A stage is active. Close it before updating.",
     "gateUpdating": "Gate {gate} is being updated. The stage can start in about a minute.",
     "noUpdateFile": "This server has no update for this gate.",
     "stageRunNotFound": "This run no longer exists.",
@@ -719,7 +721,7 @@
     "closeStageBeforeSwitch": "A stage is active. Close it before switching events.",
     "eventIsOpen": "{file} is the open event and can't be deleted or replaced.",
     "eventNeedsNewerVersion": "{file} was last opened with version {version}, and this is {running}. Open it with {version} or newer.",
-    "eventNeedsNewerVersionOrCopy": "{file} was last opened with version {version}, and this is {running}. Open it with {version} or newer, or import {copy} from the Backups folder: the event as it was before that version.",
+    "eventNeedsNewerVersionOrCopy": "{file} was last opened with version {version}, and this is {running}. Open it with {version} or newer. {copy} opens here: the event as it was before that version.",
     "eventCopyFailed": "{file} was not opened. This version copies it to the Backups folder first, and that failed ({reason}). Check that the disk has space and can be written to, then open it again.",
     "noEventOpen": "No event is open yet. The organiser is choosing one.",
     "importTooLarge": "The file is larger than {maxMb} MB and can't be an event file.",

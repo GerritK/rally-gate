@@ -353,7 +353,7 @@
     "running": "Auf diesem Computer läuft {version}",
     "changes": "Was sich geändert hat",
     "start": "Aktualisieren",
-    "byHand": "Diese Version lässt sich nicht von hier aus installieren. Lade sie herunter und nimm ihren Ordner statt des alten. Deine Veranstaltungen bleiben.",
+    "byHand": "Diese Version lässt sich nicht von hier aus installieren. Lade sie herunter und nimm ihren Ordner statt des alten, oder starte auf einem Raspberry Pi noch einmal den Installer. Deine Veranstaltungen bleiben.",
     "download": "Herunterladen",
     "progress": "Fortschritt der Aktualisierung",
     "steps": {
@@ -366,9 +366,11 @@
     "back": "Zurück zu {version}",
     "backTitle": "Zurück zu {version}?",
     "backText": "Mit {running} war keine Veranstaltung geöffnet, deshalb lassen sich alle mit {version} öffnen. Aktualisieren kannst du jederzeit wieder.",
-    "backTextEvents": "Diese Veranstaltungen waren mit {running} geöffnet und lassen sich mit {version} nicht öffnen: {events}. Importiere für jede ihre Kopie von vor der Aktualisierung aus dem Ordner Backups. Was seitdem eingegeben wurde, fehlt darin. Von einer mit {running} angelegten Veranstaltung gibt es keine Kopie."
+    "backTextEvents": "Diese Veranstaltungen waren mit {running} geöffnet und lassen sich mit {version} nicht öffnen: {events}. Beim Öffnen wird die Kopie von vor der Aktualisierung angeboten. Was seitdem eingegeben wurde, fehlt darin. Von einer mit {running} angelegten Veranstaltung gibt es keine Kopie."
   },
   "events": {
+    "openCopy": "Kopie öffnen",
+    "openCopyTitle": "Stattdessen die Kopie öffnen?",
     "delete": "Veranstaltung löschen",
     "deleteTitle": "{name} löschen?",
     "deleteText": "Die Veranstaltungsdatei wird endgültig gelöscht, mit allen WPs, Nennungen und Zeiten darin. Wer sie behalten will, lädt sie vorher herunter.",
@@ -691,7 +693,7 @@
     "gateInStartedStage": "Gate {gate} wird auf begonnenen WPs verwendet ({stages}) und kann nicht gelöscht werden.",
     "gateHasAssignments": "Gate {gate} ist noch WPs zugeordnet.",
     "closeStageBeforePowerOff": "Eine WP ist aktiv. Schließe sie, bevor du die Gates herunterfährst.",
-    "closeStageBeforeUpdate": "Eine WP ist aktiv. Schließe sie, bevor du die Gates aktualisierst.",
+    "closeStageBeforeUpdate": "Eine WP ist aktiv. Schließe sie, bevor du aktualisierst.",
     "gateUpdating": "Gate {gate} wird gerade aktualisiert. Die WP kann in etwa einer Minute starten.",
     "noUpdateFile": "Dieser Server hat kein Update für dieses Gate.",
     "stageRunNotFound": "Diesen Lauf gibt es nicht mehr.",
@@ -719,7 +721,7 @@
     "closeStageBeforeSwitch": "Eine WP ist aktiv. Schließe sie, bevor du die Veranstaltung wechselst.",
     "eventIsOpen": "{file} ist die geöffnete Veranstaltung und kann nicht gelöscht oder ersetzt werden.",
     "eventNeedsNewerVersion": "{file} wurde zuletzt mit Version {version} geöffnet, hier läuft {running}. Öffne sie mit {version} oder neuer.",
-    "eventNeedsNewerVersionOrCopy": "{file} wurde zuletzt mit Version {version} geöffnet, hier läuft {running}. Öffne sie mit {version} oder neuer, oder importiere {copy} aus dem Ordner Backups: die Veranstaltung auf dem Stand vor dieser Version.",
+    "eventNeedsNewerVersionOrCopy": "{file} wurde zuletzt mit Version {version} geöffnet, hier läuft {running}. Öffne sie mit {version} oder neuer. {copy} lässt sich hier öffnen: die Veranstaltung auf dem Stand vor dieser Version.",
     "eventCopyFailed": "{file} wurde nicht geöffnet. Diese Version legt vorher eine Kopie im Ordner Backups an, und das ist fehlgeschlagen ({reason}). Prüfe, ob auf dem Datenträger Platz ist und er beschreibbar ist, und öffne sie dann noch einmal.",
     "noEventOpen": "Noch ist keine Veranstaltung geöffnet. Sie wird gerade gewählt.",
     "importTooLarge": "Die Datei ist größer als {maxMb} MB und kann keine Veranstaltungsdatei sein.",
