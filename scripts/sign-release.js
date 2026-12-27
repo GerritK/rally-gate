@@ -18,15 +18,16 @@ const { RELEASE_PUBLIC_KEYS, verifyReleaseManifest } = require(
   join(root, 'packages/shared/dist/release-signature'),
 );
 
-const FILE_SUFFIX = {
-  'windows-x64': 'windows-x64.zip',
-  'windows-x64-setup': 'windows-x64-setup.exe',
-  'macos-arm64': 'macos-arm64.zip',
-  'linux-x64': 'linux-x64.tar.gz',
-  'linux-arm64': 'linux-arm64.tar.gz',
-  'gate-pi': 'gate-pi.tar.gz',
-  'xiao-s3': 'esp32-xiao-s3-update.bin',
-  'xiao-c5': 'esp32-xiao-c5-update.bin',
+const version = VERSION.replace(/^v/, '');
+const FILE_NAME = {
+  'windows-x64': `rally-gate-${version}-windows-x64.zip`,
+  'windows-x64-setup': `Rally-Gate-Setup-${version}.exe`,
+  'macos-arm64': `rally-gate-${version}-macos-arm64.zip`,
+  'linux-x64': `rally-gate-${version}-linux-x64.tar.gz`,
+  'linux-arm64': `rally-gate-${version}-linux-arm64.tar.gz`,
+  'gate-pi': `rally-gate-${version}-gate-pi.tar.gz`,
+  'xiao-s3': `rally-gate-${version}-esp32-xiao-s3-update.bin`,
+  'xiao-c5': `rally-gate-${version}-esp32-xiao-c5-update.bin`,
 };
 
 function main([dir, ...targets]) {
@@ -36,7 +37,7 @@ function main([dir, ...targets]) {
     );
   }
   const files = (targets.length ? targets : RELEASE_TARGETS).map((target) => {
-    const name = `rally-gate-${VERSION.replace(/^v/, '')}-${FILE_SUFFIX[target]}`;
+    const name = FILE_NAME[target];
     const data = readFileSync(join(dir, name));
     return {
       target,

@@ -1,6 +1,6 @@
 // Installs, starts, installs again and uninstalls the Windows setup silently, in
 // throwaway folders and on its own ports:
-//   node scripts/test-setup.js [dist-standalone/rally-gate-…-setup.exe]
+//   node scripts/test-setup.js [dist-standalone/Rally-Gate-Setup-….exe]
 // Only the Start menu entry and the one under "Installed apps" are the real ones,
 // so it refuses to run on a computer where Rally Gate is installed or running.
 const assert = require('node:assert/strict');
@@ -25,7 +25,7 @@ const setup = resolve(
   process.argv[2] ??
     join(
       dist,
-      readdirSync(dist).find((name) => name.endsWith('-setup.exe')),
+      readdirSync(dist).find((name) => name.startsWith('Rally-Gate-Setup-')),
     ),
 );
 const UNINSTALL_KEY =

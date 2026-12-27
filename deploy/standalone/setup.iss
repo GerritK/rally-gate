@@ -36,7 +36,7 @@ WizardImageFile=wizard-large.png
 WizardSmallImageFile=wizard-small.png
 SolidCompression=yes
 OutputDir={#Dist}
-OutputBaseFilename={#Name}-setup
+OutputBaseFilename=Rally-Gate-Setup-{#Version}
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"

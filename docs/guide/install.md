@@ -9,9 +9,9 @@ Everything is under
 [Releases](https://github.com/GerritK/rally-gate/releases). Nothing else has to
 be installed.
 
-**Windows:** download the file ending in `windows-x64-setup.exe` and run it. It
-asks only whether you want a desktop icon and needs no administrator. After that,
-**Rally Gate** is in the Start menu.
+**Windows:** download `Rally-Gate-Setup-….exe` and run it. It asks only
+whether you want a desktop icon and needs no administrator. After that, **Rally
+Gate** is in the Start menu.
 
 **macOS and Linux:** download the package for your system, unzip it, open the
 folder and double-click **Rally Gate** (`Rally Gate.command` on macOS,
