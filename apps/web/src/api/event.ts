@@ -1,3 +1,4 @@
+import type { ApiErrorBody } from '@rally-gate/shared';
 import { t } from '@rally-gate/ui';
 import { ref } from 'vue';
 import { API_BASE, apiFetch, deleteRequest, postJson } from './client';
@@ -5,7 +6,8 @@ import { API_BASE, apiFetch, deleteRequest, postJson } from './client';
 export interface EventFile {
   file: string;
   modifiedAt: string;
-  /** Copies the server made of it when a stage or the rally closed. */
+  /** Copies the server made of it when a stage or the rally closed, or
+   *  before a new version opened it. */
   backups: number;
 }
 
@@ -18,6 +20,9 @@ export interface EventInfo {
   /** False when the event is fixed by config (DB_PATH, Postgres, dev loop). */
   switchable: boolean;
   events: EventFile[];
+  /** Why the server is in the lobby instead of the event it should have
+   *  opened. */
+  notOpened: ApiErrorBody | null;
 }
 
 export function fetchEventInfo(): Promise<EventInfo> {

@@ -70,6 +70,12 @@ export enum ApiErrorCode {
   EVENT_FIXED_BY_CONFIG = 'eventFixedByConfig',
   CLOSE_STAGE_BEFORE_SWITCH = 'closeStageBeforeSwitch',
   EVENT_IS_OPEN = 'eventIsOpen',
+  /** `params.version`: the one that last opened the file. */
+  EVENT_NEEDS_NEWER_VERSION = 'eventNeedsNewerVersion',
+  /** `params.copy`: the copy from before that version, which opens here. */
+  EVENT_NEEDS_NEWER_VERSION_OR_COPY = 'eventNeedsNewerVersionOrCopy',
+  /** `params.reason`: the copy before a new version opens it. */
+  EVENT_COPY_FAILED = 'eventCopyFailed',
   NO_EVENT_OPEN = 'noEventOpen',
   /** `params.maxMb`. */
   IMPORT_TOO_LARGE = 'importTooLarge',

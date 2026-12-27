@@ -39,7 +39,8 @@ way to move an event to another laptop. Download it at the end of the day.
 
 After every closed stage the server also saves a copy by itself, on the laptop
 under *Documents → Rally Gate → Backups*. Closing the rally saves the final
-state and removes the copies of the single stages. If an event file is broken or
+state and removes the copies of the single stages, but not the ones from before
+an [update](#updating). If an event file is broken or
 was deleted by mistake, **Import** the newest copy. The copies are on the same
 disk, so they don't replace the download.
 
@@ -84,3 +85,13 @@ Download the new package and use it instead of the old folder. Your events
 are not in that folder (they are in `Documents/Rally Gate`), so they stay.
 While Rally Gate is in alpha a new version may not open an older event: finish
 a rally on the version you started it with.
+
+The first time a new version opens an event, it saves a copy of it under
+*Documents → Rally Gate → Backups*, named like *Eifel - before 0.5.0*. If that
+copy can't be saved, for example because the disk is full, the event isn't
+opened and the message says why.
+
+An older version doesn't open an event that a newer one has had open. The
+message names the version you need. To go on with the older version, **Import**
+the copy it names: it holds the event as it was before the newer version, so
+nothing entered since then.

@@ -143,22 +143,61 @@ export function rallyBackupPath(dir: string, file: string): string {
   return backupPath(dir, file, 'rally closed');
 }
 
+/**
+ * The event as it was before `version` first opened it. Never a name in use:
+ * an event made anew under an old name must not overwrite the old one's copy.
+ */
+export function updateCopyPath(
+  dir: string,
+  file: string,
+  version: string,
+): string {
+  const what = `before ${safeName(version).replace(/^v/, '')}`;
+  let path = backupPath(dir, file, what);
+  for (let n = 2; existsSync(path); n++) {
+    path = backupPath(dir, file, `${what} (${n})`);
+  }
+  return path;
+}
+
 function backupPath(dir: string, file: string, what: string): string {
   return join(dir, BACKUPS, `${eventName(file)} - ${what}${EXTENSION}`);
 }
 
-/** The whole name must fit, or "Eifel" would claim those of "Eifel - Day 2". */
 export function listBackups(dir: string, file: string): string[] {
+  return [...listClosingBackups(dir, file), ...listUpdateCopies(dir, file)];
+}
+
+/** Those of closed stages and the closed rally. */
+export function listClosingBackups(dir: string, file: string): string[] {
+  return backupsNamed(
+    dir,
+    file,
+    /^([A-Za-z0-9_-]+ closed \d{6}|rally closed)\.rallygate$/,
+  );
+}
+
+/** Those from before an update (`updateCopyPath`), newest first. */
+export function listUpdateCopies(dir: string, file: string): string[] {
+  return backupsNamed(dir, file, /^before \S+( \(\d+\))?\.rallygate$/).sort(
+    (a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs,
+  );
+}
+
+/** The whole name must fit, or "Eifel" would claim those of "Eifel - Day 2". */
+function backupsNamed(dir: string, file: string, what: RegExp): string[] {
   const folder = join(dir, BACKUPS);
-  if (!existsSync(folder)) return [];
   const prefix = `${eventName(file)} - `;
-  return readdirSync(folder)
+  let names: string[];
+  try {
+    names = readdirSync(folder);
+  } catch {
+    // None yet, or unreadable: the lobby must still list the events.
+    return [];
+  }
+  return names
     .filter(
-      (name) =>
-        name.startsWith(prefix) &&
-        /^([A-Za-z0-9_-]+ closed \d{6}|rally closed)\.rallygate$/.test(
-          name.slice(prefix.length),
-        ),
+      (name) => name.startsWith(prefix) && what.test(name.slice(prefix.length)),
     )
     .map((name) => join(folder, name));
 }

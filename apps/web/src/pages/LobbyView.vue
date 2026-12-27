@@ -90,6 +90,15 @@ onUnmounted(() => {
         </template>
       </v-card-item>
       <v-card-text>
+        <v-alert
+          v-if="info.notOpened"
+          type="error"
+          variant="tonal"
+          class="mb-4"
+          :text="
+            $t(`errors.${info.notOpened.code}`, info.notOpened.params ?? {})
+          "
+        />
         <p :class="{ 'mb-4': info.last }">{{ $t('lobby.hint') }}</p>
         <v-btn
           v-if="info.last"

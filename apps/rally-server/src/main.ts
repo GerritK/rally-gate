@@ -13,6 +13,8 @@ import {
   RESTART_EXIT_CODE,
   startsInLobby,
 } from './modules/event-files/event-files';
+import { EventFilesService } from './modules/event-files/event-files.service';
+import { prepareCurrentEvent } from './modules/event-files/event-version';
 import { LobbyModule } from './modules/lobby/lobby.module';
 import { portClashHint } from './port-owner';
 import { ensureWindowsFirewall } from './windows-firewall';
@@ -28,7 +30,10 @@ async function bootstrap() {
   // Before any port is bound: the reservation it makes is refused for a port
   // in use. Waits on the UAC prompt only on the first start, never fails.
   await ensureWindowsFirewall();
-  const lobby = startsInLobby();
+  // A restart straight into an event this version can't open ends in the
+  // lobby, which says why: exiting would leave no dashboard to say it.
+  const notOpened = startsInLobby() ? null : await prepareCurrentEvent();
+  const lobby = startsInLobby() || notOpened !== null;
   const module = lobby ? LobbyModule : AppModule;
   const app = await NestFactory.create<NestExpressApplication>(module, {
     // Open SSE streams would otherwise hold app.close() open forever.
@@ -36,6 +41,8 @@ async function bootstrap() {
     logger:
       process.env.LOG_LEVEL === 'warn' ? ['warn', 'error', 'fatal'] : undefined,
   });
+
+  if (notOpened) app.get(EventFilesService).notOpened = notOpened;
 
   // The frontend is served from this same origin, and `/entries` is both a
   // REST resource and a dashboard page. The prefix is what keeps a new
@@ -85,6 +92,7 @@ async function bootstrap() {
   // and this is the one line a marshal needs from it.
   console.log(`Dashboard: ${url}`);
   if (lobby) {
+    if (notOpened) console.error(notOpened.message);
     console.log('No event is open yet. Choose one in the browser.');
   } else if (process.env.DB_TYPE !== 'postgres') {
     // The name only: where the files live is nobody's business at a rally.
