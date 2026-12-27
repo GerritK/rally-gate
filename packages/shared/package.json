@@ -7,9 +7,12 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc -p tsconfig.json && node write-version.js",
-    "dev": "tsc -p tsconfig.json --watch"
+    "dev": "tsc -p tsconfig.json --watch",
+    "test": "node --require ts-node/register/transpile-only --test \"src/**/*.spec.ts\""
   },
   "devDependencies": {
+    "@types/node": "^24.19.2",
+    "ts-node": "^10.9.2",
     "typescript": "~6.0.3"
   }
 }

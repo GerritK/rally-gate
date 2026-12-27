@@ -1,6 +1,6 @@
 # Updates
 
-**Concept, nothing here is built yet.** How the server, Pi gates and ESP32
+**Built so far: step 1, "One release, one signature".** The rest is concept. How the server, Pi gates and ESP32
 gates get a new version without a terminal, an SD card or a USB cable.
 
 ## What the organiser does
@@ -42,13 +42,22 @@ The release job (`standalone.yml`) adds:
   (`package-standalone.js`). Its dependencies are plain JavaScript, so one
   package fits every Pi. No `npm ci` or build on the Pi any more, which
   is most of an install's 5–15 minutes.
-- **The ESP32 app images**, one per board. Not the merged image that is
+- **The ESP32 app images** (`rally-gate-<version>-esp32-xiao-s3-update.bin`),
+  one per board. Not the merged image that is
   released today: that one covers the gate's key and settings.
 - **`release.json`**: version, and for each file its target (`windows-x64`,
   `gate-pi`, `xiao-s3`, …), name, size and SHA-256. Beside it, its signature.
 
-Each server package carries the gate files with the manifest and signature. That
-is about 3 MB for the ESP32 images plus the gate package.
+Each server package carries the gate files in `app/gates/`, about 3 MB for the
+ESP32 images and 4 MB for the gate package. **It has a `release.json` of its own
+there, listing only those three files**, in the same format and signed with the
+same key: a package can't contain its own hash, so it can't carry the release's
+manifest. The one attached to the release lists every file. Whoever checks a file
+looks up its target in whichever manifest came with it.
+
+The format, the version comparison and the check are in `packages/shared`
+(`release.ts`, `release-signature.ts`). The signature is the raw DER one over the
+exact bytes of `release.json` (`release.json.sig`), so check it before parsing.
 
 **ECDSA P-256**, because Node and the mbedTLS on both ESP32 cores verify it
 without a new dependency (Ed25519 is missing in mbedTLS). The private key is a
@@ -61,8 +70,38 @@ root on a Pi. Without a signature, an accepted server, a fake one or a sniffed
 config pass (`auth.md`) would be root on every gate. With it, the worst they
 can do is install a genuine newer release.
 
-Versions compare as the git tag. A development build (`v0.4.0-3-gabc1234`,
+Versions compare as the git tag: `v1.2.3`, or `v1.2.3-rc.1` (also `alpha`,
+`beta`) before it. The release job refuses any other tag. A development build (`v0.4.0-3-gabc1234`,
 `dev`) has no signed files, so it neither offers nor receives updates.
+
+### Signing keys
+
+Made once, by hand. Without both public keys and the secret, nothing verifies
+and the release job fails. In an empty folder outside the repository (PowerShell;
+`openssl` comes with Git for Windows):
+
+```powershell
+$env:Path += ";C:\Program Files\Git\usr\bin"
+openssl ecparam -name prime256v1 -genkey -noout -out main.pem
+openssl pkey -in main.pem -pubout -out main.pub.pem
+openssl ecparam -name prime256v1 -genkey -noout -out reserve.pem
+openssl pkey -in reserve.pem -pubout -out reserve.pub.pem
+```
+
+1. Both `.pub.pem` files, main first, as template strings into
+   `RELEASE_PUBLIC_KEYS` (`packages/shared/src/release-signature.ts`), and commit.
+2. The main key as a secret of the environment `release`, which only `v*` tags may
+   use:
+
+   ```powershell
+   '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}' | gh api -X PUT repos/GerritK/rally-gate/environments/release --input -
+   gh api -X POST repos/GerritK/rally-gate/environments/release/deployment-branch-policies -f "name=v*" -f type=tag
+   Get-Content -Raw main.pem | gh secret set RELEASE_SIGNING_KEY --env release --repo GerritK/rally-gate
+   ```
+
+3. `reserve.pem` onto two offline media, then delete it from the computer. It is
+   the only way out if the main key is lost: set the secret to it, and every
+   gate accepts the next release.
 
 ## Server on a laptop
 
@@ -156,6 +195,8 @@ is enough.
 /opt/rally-gate/versions/0.5.0/
 /opt/rally-gate/versions/0.4.0/     the previous one, kept
 /opt/rally-gate/current             a symlink, replaced atomically
+/opt/rally-gate/system-level        what the installer has set up, see below
+/opt/rally-gate/source/             a development clone instead of a version
 ```
 
 gate-config stores the upload and starts `rally-gate-update.service`, one fixed
@@ -164,13 +205,14 @@ is handed: it copies the upload to a folder only root can write, verifies it
 **there**, unpacks it, moves the symlink and restarts both services. `rally-gate`
 still can't change the code it runs.
 
-**The package brings its own setup script** for units, sudoers, `rally-gate-net`
+**The package brings its own setup script** (`deploy/setup-gate-pi.sh`) for units, sudoers, `rally-gate-net`
 and the beep command; the installer calls the same one. Otherwise an update
 would run new code under old units. Going back runs the old version's script.
 
 What the script can't bring is anything from apt: a new Node major, OpenStint,
 a system package. The package names the **system level** it needs, an integer
-raised with such a change. If the gate's is lower, Hardware says "Needs the
+raised with such a change (`deploy/gate-system-level`, `systemLevel` in
+`release.json`). If the gate's is lower, Hardware says "Needs the
 installer once, with internet", with the command, and offers no button. That
 should stay rare, so the gate code keeps running on the Node version of the
 oldest supported level.

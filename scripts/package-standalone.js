@@ -2,7 +2,8 @@
 // script into dist-standalone/, for the OS/arch it runs on (no cross-builds:
 // better-sqlite3 is native). Needs `npm run build:shared` and the server and
 // web builds first. The top level holds only the launcher, everything else is
-// in app/. See docs/deployment-modes.md.
+// in app/. Also carries the gates' files from dist-gates/ (package-gate.js, then
+// sign-release.js); only a release must have them. See docs/deployment-modes.md.
 const {
   chmodSync,
   cpSync,
@@ -15,10 +16,17 @@ const { dirname, join } = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const root = join(__dirname, '..');
+const {
+  isReleaseVersion,
+  RELEASE_MANIFEST_NAME,
+  RELEASE_SIGNATURE_NAME,
+  VERSION,
+} = require(join(root, 'packages/shared/dist'));
+const { isReleaseFile, verifyReleaseManifest } = require(
+  join(root, 'packages/shared/dist/release-signature'),
+);
 // The git-stamped version (v0.1.0 on a tag), not package.json's.
-const version = require(
-  join(root, 'packages/shared/dist/version.js'),
-).VERSION.replace(/^v/, '');
+const version = VERSION.replace(/^v/, '');
 const windows = process.platform === 'win32';
 const platform =
   { win32: 'windows', darwin: 'macos' }[process.platform] ?? process.platform;
@@ -96,6 +104,8 @@ async function main() {
     join(app, 'THIRD_PARTY_NOTICES.md'),
   );
 
+  copyGateFiles();
+
   if (windows) {
     await buildExe(join(pkg, 'Rally Gate.exe'));
   } else {
@@ -125,6 +135,33 @@ async function main() {
     execFileSync('tar', ['-czf', `${pkg}.tar.gz`, '-C', outDir, name]);
   }
   console.log(`Packaged ${pkg}`);
+}
+
+function copyGateFiles() {
+  const gates = join(root, 'dist-gates');
+  const manifestPath = join(gates, RELEASE_MANIFEST_NAME);
+  const signaturePath = join(gates, RELEASE_SIGNATURE_NAME);
+  if (!isReleaseVersion(VERSION) && !existsSync(manifestPath)) {
+    console.warn('No dist-gates/release.json: packaging without gate files');
+    return;
+  }
+  const bytes = readFileSync(manifestPath);
+  const manifest = isReleaseVersion(VERSION)
+    ? verifyReleaseManifest(bytes, readFileSync(signaturePath))
+    : JSON.parse(bytes);
+  if (manifest?.version !== VERSION) {
+    throw new Error(`dist-gates has no valid release.json for ${VERSION}`);
+  }
+  for (const file of manifest.files) {
+    if (!isReleaseFile(file, readFileSync(join(gates, file.name)))) {
+      throw new Error(`dist-gates/${file.name} does not match release.json`);
+    }
+    cpSync(join(gates, file.name), join(app, 'gates', file.name));
+  }
+  cpSync(manifestPath, join(app, 'gates', RELEASE_MANIFEST_NAME));
+  if (existsSync(signaturePath)) {
+    cpSync(signaturePath, join(app, 'gates', RELEASE_SIGNATURE_NAME));
+  }
 }
 
 // start.js baked into a copy of this node binary (a Node single executable),

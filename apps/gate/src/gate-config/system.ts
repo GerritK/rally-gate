@@ -16,7 +16,7 @@ const run = promisify(execFile);
  *
  * `execFile`, never `exec`: arguments are passed as a list rather than through
  * a shell, so a value that reaches one of these cannot become another command.
- * The sudoers rules in deploy/install-gate-pi.sh permit exactly these commands.
+ * The sudoers rules in deploy/setup-gate-pi.sh permit exactly these commands.
  */
 const AGENT_UNIT = 'rally-gate-agent';
 
@@ -46,7 +46,7 @@ export function restartAgent(): Promise<CommandResult> {
   return attempt('sudo', ['systemctl', 'restart', AGENT_UNIT]);
 }
 
-/** Beeps first, so a marshal knows when the plug can be pulled; the beep is installed by install-gate-pi.sh. */
+/** Beeps first, so a marshal knows when the plug can be pulled; the beep is installed by setup-gate-pi.sh. */
 export async function powerOff(): Promise<CommandResult> {
   await attempt('/usr/local/bin/rally-gate-beep', ['shutdown']);
   return attempt('sudo', ['systemctl', 'poweroff']);
