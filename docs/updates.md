@@ -147,7 +147,8 @@ SmartScreen and Gatekeeper should stay quiet; **to be tried on both**.
 
 The launcher itself stays at the version first downloaded. If a release ever
 needs a newer one, `release.json` says so (`minLauncher`) and the lobby shows
-the download link instead of the button.
+the download link instead of the button. On Windows a setup installs the
+launcher (`deployment-modes.md` "The Windows setup"); updates never run it.
 
 ### Event files
 
@@ -357,7 +358,7 @@ Each step is useful alone and is its own piece of work:
 6. **Remove Docker and Postgres,** once step 5 has proved itself.
 
 **One last update by hand:** what is installed today can't receive updates. Each
-laptop needs one download, each Pi (gate or server) one run of the installer and
+laptop needs one download (on Windows the setup), each Pi (gate or server) one run of the installer and
 each ESP32 one flash over USB.
 
 ### Documents to bring up to date
@@ -383,7 +384,7 @@ in the code.
 ## To be tried on hardware first
 
 - Windows (SmartScreen, Smart App Control, virus scanners) and macOS starting a
-  program that Rally Gate downloaded itself.
+  program that Rally Gate downloaded itself, and the setup downloaded from GitHub.
 - ESP32 receiving 1.5 MB over weak Wi-Fi, and its rollback: pull the power
   during the transfer and right after the restart, on both boards.
 - The Pi's rollback, with the power pulled at the same points.
