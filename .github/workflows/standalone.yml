@@ -47,6 +47,18 @@ jobs:
           path: dist-gates
       - run: node scripts/package-standalone.js
 
+      # With the Inno Setup the runner image brings. Before the smoke test, whose
+      # server keeps running: the setup refuses while one does.
+      - name: Windows setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $package = (Get-Item dist-standalone/rally-gate-*-windows-x64).Name
+          $version = $package -replace '^rally-gate-|-windows-x64$'
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DVersion=$version" deploy\standalone\setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node scripts/test-setup.js
+
       # Starts the packaged folder through its launcher, so a broken exe, a missing
       # module or an addon built for the wrong ABI fails here rather than on a
       # marshal's laptop. The first start is the lobby (no event open); creating
@@ -96,6 +108,7 @@ jobs:
           name: package-${{ matrix.os }}
           path: |
             dist-standalone/*.zip
+            dist-standalone/*-setup.exe
             dist-standalone/*.tar.gz
           if-no-files-found: error
 

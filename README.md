@@ -132,9 +132,10 @@ language: [installing the server](docs/guide/install.md),
 
 In short:
 
-1. **Server on a laptop:** download the package from
-   [Releases](https://github.com/GerritK/rally-gate/releases), unzip it and
-   double-click **Rally Gate**. Nothing else to install. The dashboard opens
+1. **Server on a laptop:** from
+   [Releases](https://github.com/GerritK/rally-gate/releases), download and run
+   the setup on Windows; on macOS and Linux unzip the package and double-click
+   **Rally Gate**. Nothing else to install. The dashboard opens
    in your browser and asks which event to open or create.
 2. **Each gate** (a Raspberry Pi with Raspberry Pi OS Lite):
 
