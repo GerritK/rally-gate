@@ -23,6 +23,7 @@ import { serverNow } from '../api/time';
 import FormDialog from '../components/FormDialog.vue';
 import GateClockChips from '../components/GateClockChips.vue';
 import GateOnlineChip from '../components/GateOnlineChip.vue';
+import GateSimulatedChip from '../components/GateSimulatedChip.vue';
 import GateVersion from '../components/GateVersion.vue';
 import StatusChip from '../components/StatusChip.vue';
 import {
@@ -203,6 +204,7 @@ onUnmounted(() => {
             <dt>{{ $t('table.status') }}</dt>
             <dd>
               <GateOnlineChip :gate="gate" />
+              <GateSimulatedChip :gate="gate" class="ml-2" />
               <span
                 v-tooltip:top="
                   gate.lastHeartbeatAt

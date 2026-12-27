@@ -50,6 +50,7 @@ import {
 import FormDialog from '../components/FormDialog.vue';
 import GateClockChips from '../components/GateClockChips.vue';
 import GateOnlineChip from '../components/GateOnlineChip.vue';
+import GateSimulatedChip from '../components/GateSimulatedChip.vue';
 import GateVersion from '../components/GateVersion.vue';
 import { useRouter } from 'vue-router';
 import { entryName, formatWholeSeconds, isOnline, required } from '../format';
@@ -441,6 +442,7 @@ onUnmounted(() => {
               >
                 <GateOnlineChip :gate="gate" />
               </span>
+              <GateSimulatedChip :gate="gate" class="ml-2" />
               <GateVersion :gate="gate" mismatch-only class="ml-2" />
               <v-chip
                 v-if="keyChangedIds.has(gate.id)"

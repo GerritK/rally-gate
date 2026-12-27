@@ -84,7 +84,10 @@ void Promise.resolve(
       uplink.publishDetection(transponderId, timestamp, metadata),
     () => buzzer?.beep(),
   ),
-).then(() => (state.decoderRunning = true));
+).then(() => {
+  // The default on a fresh gate, sensing nothing: it must not sound ready.
+  state.decoderRunning = config.adapter !== 'simulated';
+});
 
 // SIGTERM is what systemd sends on stop/restart; SIGINT is Ctrl+C in dev.
 async function shutdown() {

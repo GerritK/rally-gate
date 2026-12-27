@@ -68,6 +68,8 @@
     "noneOnStage": "Dieser WP sind noch keine Gates zugeordnet.",
     "clock": "Uhr",
     "version": "Version",
+    "simulated": "Kein Decoder",
+    "simulatedHint": "Dieses Gate erkennt noch nichts: Wähle auf seiner Einstellungsseite den Decoder.",
     "capabilities": "Fähigkeiten",
     "clockBehindBy": "{amount} nach",
     "clockAheadBy": "{amount} vor",
@@ -717,6 +719,7 @@
       "noFinishGate": "Kein Ziel-Gate: {stages}. Zielankünfte nur von Hand.",
       "gatesOffline": "Offline: {gates}.",
       "gatesUnsynced": "Uhr nicht synchronisiert: {gates}.",
+      "gatesSimulated": "Kein Decoder gewählt: {gates}. Sie erkennen nichts.",
       "noTransponder": "Kein Transponder: {numbers}.",
       "sharedTransponder": "Transponder {transponder} ist an {numbers}; seine Durchfahrten warten auf einen Marshal.",
       "noClass": "Keine Klasse: {numbers}."

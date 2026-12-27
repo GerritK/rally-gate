@@ -68,6 +68,8 @@
     "noneOnStage": "No gates assigned to this stage yet.",
     "clock": "Clock",
     "version": "Version",
+    "simulated": "No decoder",
+    "simulatedHint": "This gate detects nothing yet: choose its Decoder on its settings page.",
     "capabilities": "Capabilities",
     "clockBehindBy": "{amount} slow",
     "clockAheadBy": "{amount} fast",
@@ -717,6 +719,7 @@
       "noFinishGate": "No finish gate: {stages}. Finishes only by hand.",
       "gatesOffline": "Offline: {gates}.",
       "gatesUnsynced": "Clock not synchronised: {gates}.",
+      "gatesSimulated": "No decoder chosen: {gates}. They detect nothing.",
       "noTransponder": "No transponder: {numbers}.",
       "sharedTransponder": "Transponder {transponder} is on {numbers}; its passings wait for a marshal.",
       "noClass": "No class: {numbers}."

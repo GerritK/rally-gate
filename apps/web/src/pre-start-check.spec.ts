@@ -32,8 +32,8 @@ const ready = {
     { gateId: 'G2', stageId: 'WP1', role: GateRole.STAGE_FINISH },
   ],
   gates: [
-    { id: 'G1', name: 'Start', online: true, ready: true },
-    { id: 'G2', name: 'Finish', online: true, ready: true },
+    { id: 'G1', name: 'Start', online: true, ready: true, simulated: false },
+    { id: 'G2', name: 'Finish', online: true, ready: true, simulated: false },
   ],
   entries: [car(1, '111'), car(2, '222')],
   anyClass: true,
@@ -58,13 +58,13 @@ test('no counted stage and no car are errors, listed first', () => {
   );
 });
 
-test('a missing finish, an offline gate and an unsynced one only warn', () => {
+test('a missing finish, an unsynced gate and one without a decoder only warn', () => {
   const findings = preStartCheck({
     ...ready,
     assignments: [ready.assignments[0]],
     gates: [
-      { id: 'G1', name: 'Start', online: true, ready: false },
-      { id: 'G3', name: 'Spare', online: false, ready: false },
+      { id: 'G1', name: 'Start', online: true, ready: false, simulated: true },
+      { id: 'G3', name: 'Spare', online: false, ready: false, simulated: true },
     ],
   });
   assert.deepEqual(
@@ -72,6 +72,7 @@ test('a missing finish, an offline gate and an unsynced one only warn', () => {
     [
       [false, 'noFinishGate', { stages: 'WP1' }],
       [false, 'gatesUnsynced', { gates: 'Start' }],
+      [false, 'gatesSimulated', { gates: 'Start' }],
     ],
   );
 });
