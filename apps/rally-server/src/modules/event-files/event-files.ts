@@ -1,4 +1,5 @@
 import {
+  existsSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -17,6 +18,8 @@ export const RESTART_EXIT_CODE = 75;
 
 const EXTENSION = '.rallygate';
 const POINTER = 'current.json';
+/** A subfolder, so its files never show up as events. */
+const BACKUPS = 'Backups';
 /** Generous: a rally's file is a few MB. */
 export const IMPORT_MAX_BYTES = 100 * 1024 * 1024;
 /** SQLite's side files of an event file, deleted with it. */
@@ -119,6 +122,45 @@ export function importFileName(uploaded: string): string | null {
 /** The event name without the extension, as a marshal named it. */
 export function eventName(file: string): string {
   return file.endsWith(EXTENSION) ? file.slice(0, -EXTENSION.length) : file;
+}
+
+/** `<event> - WP1 closed 171503.rallygate`. The time keeps an event made anew
+ *  under an old name from overwriting the old one's backups. */
+export function stageBackupPath(
+  dir: string,
+  file: string,
+  stageId: string,
+  at = new Date(),
+): string {
+  const time = [at.getHours(), at.getMinutes(), at.getSeconds()]
+    .map((n) => String(n).padStart(2, '0'))
+    .join('');
+  return backupPath(dir, file, `${stageId} closed ${time}`);
+}
+
+/** The final state, which stands in for the stages' backups. */
+export function rallyBackupPath(dir: string, file: string): string {
+  return backupPath(dir, file, 'rally closed');
+}
+
+function backupPath(dir: string, file: string, what: string): string {
+  return join(dir, BACKUPS, `${eventName(file)} - ${what}${EXTENSION}`);
+}
+
+/** The whole name must fit, or "Eifel" would claim those of "Eifel - Day 2". */
+export function listBackups(dir: string, file: string): string[] {
+  const folder = join(dir, BACKUPS);
+  if (!existsSync(folder)) return [];
+  const prefix = `${eventName(file)} - `;
+  return readdirSync(folder)
+    .filter(
+      (name) =>
+        name.startsWith(prefix) &&
+        /^([A-Za-z0-9_-]+ closed \d{6}|rally closed)\.rallygate$/.test(
+          name.slice(prefix.length),
+        ),
+    )
+    .map((name) => join(folder, name));
 }
 
 function safeName(name: string): string {

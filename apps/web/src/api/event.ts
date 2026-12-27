@@ -5,6 +5,8 @@ import { API_BASE, apiFetch, deleteRequest, postJson } from './client';
 export interface EventFile {
   file: string;
   modifiedAt: string;
+  /** Copies the server made of it when a stage or the rally closed. */
+  backups: number;
 }
 
 export interface EventInfo {
@@ -51,8 +53,10 @@ export function importEvent(
   });
 }
 
-export function deleteEvent(file: string): Promise<void> {
-  return deleteRequest(`/event/${encodeURIComponent(file)}`);
+export function deleteEvent(file: string, backups: boolean): Promise<void> {
+  return deleteRequest(
+    `/event/${encodeURIComponent(file)}${backups ? '?backups=true' : ''}`,
+  );
 }
 
 /** The event being switched to, for `EventSwitchOverlay`. */

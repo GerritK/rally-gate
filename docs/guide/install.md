@@ -37,6 +37,15 @@ Every start begins on **Choose an event**:
 One event is one file. *Download* gives you that file: your backup, and the
 way to move an event to another laptop. Download it at the end of the day.
 
+After every closed stage the server also saves a copy by itself, on the laptop
+under *Documents → Rally Gate → Backups*. Closing the rally saves the final
+state and removes the copies of the single stages. If an event file is broken or
+was deleted by mistake, **Import** the newest copy. The copies are on the same
+disk, so they don't replace the download.
+
+*Delete* keeps an event's copies. To remove everything, choose **Delete with
+backups**.
+
 You can switch events later under **Setup**, but not while a stage is running.
 
 ## Opening the dashboard on other devices
