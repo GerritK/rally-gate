@@ -20,6 +20,7 @@ import {
 } from './api/stage-runs';
 import { t, useChoice, useConfirm } from '@rally-gate/ui';
 import { entryName } from './format';
+import { withTapLock } from './tap-lock';
 
 /** Live timing's actions on a run: start, finish, DNF, DNS, void, delete
  *  and the jump-start ruling. Each asks the server and applies its answer;
@@ -55,36 +56,28 @@ export function useRunActions(
 
   /** Queues the car's slot; the server's clock sets it, not this device's. */
   async function onCountdown(entryId: string) {
-    if (!props.stageId || startingEntryId.value) return;
-    startingEntryId.value = entryId;
-    try {
-      upsertStageRun(await startCountdown({ entryId, stageId: props.stageId }));
-    } finally {
-      startingEntryId.value = null;
-    }
+    const { stageId } = props;
+    if (!stageId) return;
+    await withTapLock(startingEntryId, entryId, async () =>
+      upsertStageRun(await startCountdown({ entryId, stageId })),
+    );
   }
 
   /** After the last slot; the server knows the timetable's end. The start
    *  list's slot times follow through the live stream's `stage` event. */
   async function onNewSlot(entryId: string) {
-    if (!props.stageId || startingEntryId.value) return;
-    startingEntryId.value = entryId;
-    try {
-      upsertStageRun(await newSlot(props.stageId, entryId));
-    } finally {
-      startingEntryId.value = null;
-    }
+    const { stageId } = props;
+    if (!stageId) return;
+    await withTapLock(startingEntryId, entryId, async () =>
+      upsertStageRun(await newSlot(stageId, entryId)),
+    );
   }
 
   async function onCancelCountdown(run: StageRun) {
-    if (startingEntryId.value) return;
-    startingEntryId.value = run.id;
-    try {
+    await withTapLock(startingEntryId, run.id, async () => {
       await cancelCountdown(run.id);
       removeStageRun(run);
-    } finally {
-      startingEntryId.value = null;
-    }
+    });
   }
 
   /** Until it is given or dismissed, with a penalty type set for it. */
@@ -117,24 +110,18 @@ export function useRunActions(
 
   /** The fallback when the finish gate misses a car; no confirm, it'd cost time. */
   async function onFinishNow(run: StageRun) {
-    if (finishingRunId.value) return;
-    finishingRunId.value = run.id;
-    try {
-      upsertStageRun(await finishStageRunNow(run.id));
-    } finally {
-      finishingRunId.value = null;
-    }
+    await withTapLock(finishingRunId, run.id, async () =>
+      upsertStageRun(await finishStageRunNow(run.id)),
+    );
   }
 
   /** The server stamps the start, so its clock counts, not this device's. */
   async function onStartNow(entryId: string) {
-    if (!props.stageId || startingEntryId.value) return;
-    startingEntryId.value = entryId;
-    try {
-      upsertStageRun(await createStageRun({ entryId, stageId: props.stageId }));
-    } finally {
-      startingEntryId.value = null;
-    }
+    const { stageId } = props;
+    if (!stageId) return;
+    await withTapLock(startingEntryId, entryId, async () =>
+      upsertStageRun(await createStageRun({ entryId, stageId })),
+    );
   }
 
   /** Void and delete in one dialog, void first: it keeps the evidence. */

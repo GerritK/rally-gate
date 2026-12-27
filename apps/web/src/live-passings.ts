@@ -12,6 +12,7 @@ import {
 } from './api/events';
 import { type Gate } from './api/gates';
 import { driverName } from './crew';
+import { withTapLock } from './tap-lock';
 import { t, useConfirm } from '@rally-gate/ui';
 import { carriersOf, suggestEntries } from './passing-suggestions';
 
@@ -39,6 +40,7 @@ export function usePassings(
   /** Only what a marshal picked by hand; otherwise the suggestion applies. */
   const pickedEntryIds = ref<Record<string, string>>({});
   const retryingPending = ref(false);
+  const busyPassingId = ref<string | null>(null);
 
   const entryOptions = computed(() =>
     entries.value.map((v) => ({
@@ -124,14 +126,18 @@ export function usePassings(
   async function onAssign(event: DetectionEventRecord) {
     const entryId = entryFor(event);
     if (!entryId) return;
-    await assignEntryToEvent(event.eventId, entryId);
-    delete pickedEntryIds.value[event.eventId];
-    awaitingDetections.value = await fetchAwaitingEvents();
+    await withTapLock(busyPassingId, event.eventId, async () => {
+      await assignEntryToEvent(event.eventId, entryId);
+      delete pickedEntryIds.value[event.eventId];
+      awaitingDetections.value = await fetchAwaitingEvents();
+    });
   }
 
   async function onDismiss(event: DetectionEventRecord) {
-    await dismissEvent(event.eventId);
-    awaitingDetections.value = await fetchAwaitingEvents();
+    await withTapLock(busyPassingId, event.eventId, async () => {
+      await dismissEvent(event.eventId);
+      awaitingDetections.value = await fetchAwaitingEvents();
+    });
   }
 
   async function onDismissAll(events: DetectionEventRecord[]) {
