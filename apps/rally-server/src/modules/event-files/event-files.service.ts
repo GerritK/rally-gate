@@ -231,8 +231,12 @@ export class EventFilesService {
       renameSync(partial, path);
       cleanUp?.(dir, file, path);
     } catch (err) {
-      rmSync(partial, { force: true });
       this.logger.error(`Backup to ${path} failed: ${String(err)}`);
+      try {
+        rmSync(partial, { force: true });
+      } catch {
+        // `force` covers only a missing file, not a folder gone or read-only.
+      }
     }
   }
 
