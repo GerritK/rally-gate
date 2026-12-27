@@ -7,6 +7,7 @@ import {
   type Entry,
 } from '../api/entries';
 import type { EntryClass } from '../api/entry-classes';
+import { changedFields } from '../changed-fields';
 import { required, ENTRY_STATUS_DISPLAY } from '../format';
 import { toTransponderDrafts, toTransponderInput } from '../entry-status';
 import ClassPicker from './ClassPicker.vue';
@@ -32,8 +33,11 @@ const statusOptions = computed(() =>
 );
 
 const draft = ref(toDraft(null));
+let opened = toInput(draft.value);
 watch(open, (isOpen) => {
-  if (isOpen) draft.value = toDraft(props.entry);
+  if (!isOpen) return;
+  draft.value = toDraft(props.entry);
+  opened = toInput(draft.value);
 });
 
 function toDraft(entry: Entry | null) {
@@ -59,11 +63,12 @@ const bodies = computed(() => suggestions((v) => v.body));
 const chassis = computed(() => suggestions((v) => v.chassis));
 
 // null, not undefined: only null clears the column (CLAUDE.md).
-const orNull = (value: string | null) => value?.trim() || null;
+function orNull(value: string | null) {
+  return value?.trim() || null;
+}
 
-async function onSave() {
-  const d = draft.value;
-  const input = {
+function toInput(d: ReturnType<typeof toDraft>) {
+  return {
     ...d,
     startNumber: Number(d.startNumber),
     driverFirstName: d.driverFirstName.trim(),
@@ -74,10 +79,15 @@ async function onSave() {
     chassis: orNull(d.chassis),
     transponders: toTransponderInput(d.transponders),
   };
+}
+
+async function onSave() {
+  const input = toInput(draft.value);
   emit(
     'saved',
     props.entry
-      ? await updateEntry(props.entry.id, input)
+      ? // Only what was edited here: the desk may have checked the car in since.
+        await updateEntry(props.entry.id, changedFields(opened, input))
       : await createEntry(input),
   );
 }
