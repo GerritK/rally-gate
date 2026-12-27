@@ -106,8 +106,8 @@ export async function applyTimeSource(host: string): Promise<CommandResult> {
 /**
  * Wi-Fi, via a wrapper script rather than a sudoers rule for `nmcli` itself.
  *
- * A wildcard `nmcli *` grant is effectively a root shell on a service that has
- * no authentication: `nmcli connection import type openvpn file …` runs the
+ * A wildcard `nmcli *` grant is effectively a root shell for anyone with a
+ * session: `nmcli connection import type openvpn file …` runs the
  * `up` script in that file as root, and short of that, full control of routing
  * and DNS on the gate is a man-in-the-middle on the timing path. The wrapper
  * fixes every argument but the SSID and password, so the grant reads "join a

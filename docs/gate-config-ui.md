@@ -26,7 +26,8 @@ while it is unset, shown as the field's placeholder.
 
 **Both sides check the file.** gate-agent reads its settings through the same
 `FIELDS` (`readSettings`), because `gate.env` can also be edited over SSH. A
-value that breaks its rule stops the agent with `EXIT_CONFIG_INVALID` (3), which
+value that breaks its rule (but the hotspot password, which only
+`rally-gate-net` uses and replaces with the default) stops the agent with `EXIT_CONFIG_INVALID` (3), which
 `RestartPreventExitStatus=` keeps from looping; `GET /api/config` returns the
 file's own errors with its values, so the page marks that field, and saving
 starts the agent again. Running on a default instead would time a rally with a
@@ -57,14 +58,17 @@ second, only while OpenStint is the selected decoder.
 Saving restarts `rally-gate-agent` and updates chrony's source. Privilege comes
 from exact sudoers commands, not root, because a session opened in the
 power-on window or on the hotspot needs no login, and what this service can do
-as root *is* the boundary:
+as root *is* the boundary. Both units run as the system user `rally-gate`, not
+as the installing one, which on Raspberry Pi OS may do anything as root. It owns
+`/etc/rally-gate`; the code in `/opt/rally-gate` belongs to the installing user,
+so the services can't change it:
 
 ```
-<user> ALL=(root) NOPASSWD: /usr/bin/systemctl restart rally-gate-agent
-<user> ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
-<user> ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
-<user> ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
-<user> ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
+rally-gate ALL=(root) NOPASSWD: /usr/bin/systemctl restart rally-gate-agent
+rally-gate ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
+rally-gate ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
+rally-gate ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
+rally-gate ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
 ```
 
 **Shut down** (confirmed on the page) exists because pulling power mid-write
@@ -113,13 +117,19 @@ drops the radio for seconds, disconnecting a marshal who is on it.
 
 A gate that can reach no Wi-Fi raises `rally-gate-<hostname>` (WPA2,
 `HOTSPOT_PASSWORD`, default `rally-gate` — predictable on purpose, it goes on a
-sticker). `rally-gate-hotspot.timer` runs `rally-gate-net watchdog` 60s after
-boot and every 30s; it raises the hotspot when the radio is associated with
-nothing. 60s is long on the bench but short would raise the hotspot over a
-network that is still associating.
+sticker). `rally-gate-hotspot.timer` runs `rally-gate-net watchdog` 30s after
+boot and every 30s; it raises the hotspot after three checks in a row without a
+network, so neither a slow association nor a router restarting brings it up. A
+gate with no saved network has nothing to wait for and gets it on the first.
+
+**It goes back by itself.** Every 5 minutes, if networks are saved and no phone
+is on the hotspot (`iw … station dump`), the watchdog takes it down, scans, and
+joins a saved network it sees, else raises it again without the sound. The
+radio can't scan reliably while serving, hence the gap of some seconds.
 
 - **`join` takes the hotspot down first and never restores it on failure** —
-  the watchdog does, within a minute. One recovery path for every failure.
+  the watchdog does on its next run. One recovery path for every failure. A lock
+  keeps the watchdog from raising it in the middle of a join.
 - The hotspot has `autoconnect no`, or it races the saved Wi-Fi at boot.
 - **Reset Wi-Fi** (`reset`) forgets every saved Wi-Fi network, then raises the
   hotspot. Forgetting, because a saved network in range autoconnects again at
@@ -130,8 +140,7 @@ network that is still associating.
   (`address=/#/10.42.0.1` in NetworkManager's dnsmasq), and gate-config answers
   port 80 (`CAPTIVE_PORT`, via `CAP_NET_BIND_SERVICE`) with a redirect to 57439,
   so a phone opens the page by itself.
-- Known ceiling: once up, the hotspot stays until someone joins a network — a
-  gate carried back into range of its router doesn't reconnect by itself.
+- Known ceiling: a phone that stays on the hotspot keeps the gate there.
 
 ## Access
 
@@ -145,6 +154,9 @@ The rules are in `docs/auth.md` "gate-config". One Express middleware in
 Vue + Vuetify through `packages/ui`, like `apps/web`. Built on the gate by the
 installer; `vue-tsc` is skipped there for speed.
 
-OS calls: `apps/gate/CLAUDE.md`. `fields.ts`, `config-file.ts` and `network.ts` are unit-tested, including injection
+OS calls: `apps/gate/CLAUDE.md`. `rally-gate-net` is tested against a fake
+`nmcli` (`gate-net.spec.ts`), so its decisions are covered and NetworkManager's
+own behaviour is not. `fields.ts`, `config-file.ts` and `network.ts` are unit-tested, including injection
 cases. On a real
-Pi everything above is verified except the captive portal redirect.
+Pi everything above is verified except the captive portal redirect, the return
+to a saved network and the `rally-gate` user.
