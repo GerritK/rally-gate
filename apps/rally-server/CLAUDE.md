@@ -29,7 +29,7 @@ Fields the DTOs leave out on purpose, because only the server may set them:
 - `Stage.startOrder` — the frozen start list; only freezing writes it
 - `GateAssignment.active` — activation is per stage, with the cross-stage conflict check
 - `Entry.id` — `update` merges with `Object.assign`; an id would retarget the save
-- `Gate.lastHeartbeatAt`/`capabilities` — gate-reported; writable, an offline gate would read online
+- `Gate.lastHeartbeatAt`/`capabilities`/`board`/`systemLevel` — gate-reported; writable, an offline gate would read online, or get an update it can't run
 - `RallyInfo.id` — singleton
 - `RallyInfo.status` — moved by `RallyStatusService` start/close/reopen only
 - `StageRun.startManual`/`finishManual` — evidence of a hand-set time

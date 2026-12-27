@@ -14,6 +14,7 @@ const LIVE_EVENTS: Record<LiveEventType, string> = {
   dns: 'dns.changed',
   gate: 'gate.heartbeat',
   'gate-pairing': 'gate.pairing-changed',
+  'gate-updates': 'gate.updates-changed',
   // Whole lists rather than deltas, so a client that reconnects is correct
   // again on the next change without replay.
   'pending-detections': 'detection.pending-changed',

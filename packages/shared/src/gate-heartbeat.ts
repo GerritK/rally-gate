@@ -28,6 +28,9 @@ export interface GateHeartbeat {
   /** Absent on a developer machine or in the simulator container. Mirrored onto `Gate.board`. */
   board?: GateBoard;
 
+  /** A Pi only: what the installer has set up there (docs/updates.md "On a Pi"). Mirrored onto `Gate.systemLevel`. */
+  systemLevel?: number;
+
   /**
    * The gate's NTP sync: whether it is synchronised, and the RMS of its
    * recent measured offsets (ms) — chrony's "RMS offset" on a Pi, the same

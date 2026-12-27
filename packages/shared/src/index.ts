@@ -21,3 +21,4 @@ export * from './permissions';
 export * from './change';
 export * from './release';
 export * from './update';
+export * from './gate-update';

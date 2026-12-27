@@ -61,6 +61,25 @@
     "shutDown": "Herunterfahren",
     "writeFailed": "Speichern fehlgeschlagen: {detail}"
   },
+  "update": {
+    "button": "Update aus Datei",
+    "title": "Dieses Gate aktualisieren?",
+    "text": "Das Gate installiert {file} und startet neu, das dauert etwa eine Minute. Läuft die neue Version nicht, geht es auf diese zurück.",
+    "confirm": "Aktualisieren",
+    "installing": "Wird installiert. Bleib mit dem Gate verbunden: Diese Seite lädt neu, sobald die neue Version läuft. Wenn nicht, öffne sie innerhalb von 3 Minuten erneut, sonst geht das Gate auf seine alte Version zurück.",
+    "kept": "Die neue Version ist hier nicht gestartet. Das Gate läuft weiter mit {version}.",
+    "notStarted": "Das Gate konnte das Update nicht starten: {detail}",
+    "error": {
+      "locked": "Diese Seite ist jetzt nur lesbar. Öffne sie erneut über die Hardware-Seite des Dashboards.",
+      "notNewer": "Dieses Gate hat schon diese oder eine neuere Version.",
+      "waitingDetections": "Dieses Gate hat noch Durchfahrten zu senden. Versuche es noch einmal, sobald es seinen Server erreicht hat.",
+      "systemLevel": "Diese Version braucht einmal den Installer, mit Internet.",
+      "busy": "Dieses Gate installiert schon ein Update.",
+      "invalid": "Das ist keine Update-Datei von Rally Gate, oder sie ist beschädigt.",
+      "wrongBoard": "Diese Datei ist für eine andere Art von Gate.",
+      "noSpace": "Auf diesem Gate ist nicht genug Platz."
+    }
+  },
   "fields": {
     "GATE_ID": {
       "label": "Gate-ID",

@@ -161,6 +161,13 @@ describe('server-owned fields are not settable through the API', () => {
     ],
     // Would send the gate an update built for other hardware.
     ['Gate.board', UpsertGateDto, { name: 'Start', board: 'pi' }, 'board'],
+    // Would send a Pi an update it can't run without the installer.
+    [
+      'Gate.systemLevel',
+      UpsertGateDto,
+      { name: 'Start', systemLevel: 9 },
+      'systemLevel',
+    ],
     // Would point the dashboard's gate-config link at another host.
     [
       'Gate.address',

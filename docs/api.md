@@ -47,6 +47,8 @@ the public page reads: `/auth/session`, `/version`, `/time`, GET
 | `/gates` | GET, `/:id` GET/PUT/DELETE | hardware identity only (PUT sets the name). Created by a paired gate's first heartbeat (`auth.md` "Gates") or by hand |
 | `/gate-pairing` | GET, POST, `/:gateId` POST/DELETE | `GatePairingState`: `{ open, closesAt, waiting }`, `closesAt` null while no gate is paired yet. POST opens pairing for 10 minutes; `/:gateId` POST accepts a waiting gate, DELETE rejects it for the rest of the window, 404 `gateNotWaiting`. Organiser only for changes |
 | `/gates/power-off` | POST | shuts down every online gate through its gate-config, with a pass per gate (`auth.md` "gate-config"); one `{ gateId, ok, error?, detail? }` per gate (`unreachable`, or `refused` with the command output). 409 while a stage is active |
+| `/gate-updates` | GET, POST | `GateUpdates`: `{ offer, running, gates }`. `offer` is the version, boards and system level of this server's signed gate files, null without any (a development build). POST (organiser) updates every online gate that can take it, one at a time, the first failure stops the rest; answers at once, the progress comes over `/live`. While one runs, its state; 409 `closeStageBeforeUpdate` while a stage is active. In memory only |
+| `/gate-updates/:gateId/file` | GET | organiser only: the update for this gate's board as a download, for **Update from file** on the gate's page. 404 `noUpdateFile` |
 | `/gates/:id/configure` | GET | organiser only: 302 to the gate's config page with a pass, `http://<address>:57439/?t=<pass>`. A link, not a fetch. 404 `gateNotConfigurable` without an address or key |
 | `/gate-assignments` | GET, POST, `/:id` DELETE | the (gate, stage, role, splitIndex) plan. `active` is not settable — activation is per stage |
 | `/entries` | GET, POST, `/:id` GET/PATCH | `startNumber` is unique, POST/PATCH 409 on a clash. Classes are written as `classIds` (replaces the list, 400 on an unknown id) and read back as `classes` |
@@ -55,7 +57,7 @@ the public page reads: `/auth/session`, `/version`, `/time`, GET
 | `/penalty-types` | GET, POST, `/:id` PUT/DELETE | `{ name, scope, tiers: [{ fromCount, seconds }] }`, tiers from 1 ascending (400), name unique (409). PUT reprices given penalties, DELETE deletes them |
 | `/penalties` | GET `?entryId=`, POST, `/:id` DELETE | `{ entryId, stageId?, typeId?, count?, seconds?, note? }`: a type, or free text with `seconds` and `note` (400). 409 on a stage not started. Read back with its computed `penaltyMs` (`event-model.md` "Penalties") |
 | `/stages` | GET, POST, `/:id` GET/PUT/DELETE | sorted by `stageNumber`; `status` is server-owned. `startMode` `GATE`, `SLOT_SCHEDULE` or `SLOT_MANUAL`, editable like the rest only while `NOT_STARTED`. Timetable: `firstStartTime` (ISO, `null` clears) and `slotIntervalMs` (≥ 1000, `null` is the 60 s default), 409 `timetableFrozen` when either changes while the start list is frozen. 409 `slotsOnShakedown` for `SLOT_SCHEDULE` on a stage scored `NONE`, either way round. Activating a timetable stage without a first start: 409 `noFirstStart` |
-| `/stages/:id/activate` | POST | activates the stage's gate assignments. 409 `otherStageActive` with `params.conflictingStageIds` if a gate is active elsewhere (`?force=true` closes that stage), 409 if already `CLOSED`, `startRallyFirst` for a stage scored `OVERALL` before the rally starts, `lockedWhileClosed` once it is closed |
+| `/stages/:id/activate` | POST | activates the stage's gate assignments. 409 `otherStageActive` with `params.conflictingStageIds` if a gate is active elsewhere (`?force=true` closes that stage), 409 if already `CLOSED`, `gateUpdating` with `params.gate` while one of its gates is being updated (5 minutes at most), `startRallyFirst` for a stage scored `OVERALL` before the rally starts, `lockedWhileClosed` once it is closed |
 | `/stages/:id/close` | POST | deactivates its gates, marks it `CLOSED` and, in the same transaction, writes DNF for open runs and DNS for cars without a counting run (`event-model.md` "DNF and DNS"). Terminal |
 | `/stages/:id/start-order` | GET | `{ frozen, frozenAt, grouped, entries }`; computed live until frozen. Each starter's `slotTime` (ISO) on a timetable stage with a frozen list, else `null`: its slot run's once the stage is active, before that first start + interval × (position − 1). Since the list was frozen: `slotMoved` per starter (New slot moved it) and `delayMs` (Delays added up), both read from the change history. See `event-model.md` "Start order" |
 | `/stages/:id/start-order/freeze` | POST | stores the snapshot; no-op if already frozen (activation also freezes, and on a timetable stage turns every slot into a slot run, none for a car out of the event). 409 `noFirstStart` on a timetable stage without one |
@@ -113,6 +115,7 @@ reconnect.
 - `penalty` — `{ entryId }`: a penalty was given or deleted; `null` when a penalty type changed, which reprices all of its penalties
 - `gate` — a `Gate` on each heartbeat
 - `gate-pairing` — `GatePairingState` on every change, a waiting gate's retry too
+- `gate-updates` — `GateUpdates` on every step of an update
 - `pending-detections` — `{ pending }`, `awaiting-detections` — `{ awaiting }`:
   the whole list on every change, not a delta
 - `rally` — `RallyInfo` on every change, status included; every stream
@@ -127,6 +130,6 @@ Without a login the stream carries `stage-run`, `stage-run-deleted`, `stage-run-
 
 A gate's own configuration is not here: gate-config (`apps/gate`) serves it on the gate
 itself, port 57439 (`/api/config`, `/api/fields`, `/api/status`, `/api/decoder`, `/api/network`,
-`/api/network/reset`, `/api/power-off`) — see `gate-config-ui.md`. On the rally Wi-Fi every
+`/api/network/reset`, `/api/power-off`, `/api/update`) — see `gate-config-ui.md`. On the rally Wi-Fi every
 change there needs a session opened with `?t=<pass>`, else 403 `{ error: "locked" }`
 (`auth.md` "gate-config").

@@ -1,6 +1,7 @@
 import type {
   DidNotStart,
   GatePairingState,
+  GateUpdates,
   LiveEventType,
   RallyStatus,
 } from '@rally-gate/shared';
@@ -21,6 +22,7 @@ interface LivePayloads {
   dns: DidNotStart & { dns: boolean };
   gate: Gate;
   'gate-pairing': GatePairingState;
+  'gate-updates': GateUpdates;
   'pending-detections': { pending: DetectionEventRecord[] };
   'awaiting-detections': { awaiting: DetectionEventRecord[] };
   rally: RallyInfo & { status: RallyStatus };

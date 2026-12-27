@@ -3,30 +3,37 @@
 // Usage: npm run test:rig   (after building shared, rally-server and gate)
 // Own ports, a throwaway event and no mDNS: safe next to a running server.
 const assert = require('assert/strict');
-const { spawn } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const { randomBytes, randomUUID } = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
+const { promisify } = require('util');
 const mqtt = require('mqtt');
+const { canRunPi, createPi } = require('./test-rig-pi.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const PORT = 58430;
 const MQTT_PORT = 58431;
 const API = `http://127.0.0.1:${PORT}/api`;
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'rally-gate-rig-'));
-const GATES = ['START_A', 'FINISH_A', 'STALL', 'SKEWED', 'JUST_SET', 'LOCKED_OUT', 'LATE'];
+const GATES = [
+  'START_A',
+  'FINISH_A',
+  'STALL',
+  'SKEWED',
+  'JUST_SET',
+  'LOCKED_OUT',
+  'LATE',
+];
 
 const children = new Set();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A child process whose output is kept for the report of a failed run. */
-function run(name, script, env) {
-  const child = spawn(process.execPath, [path.join(ROOT, script)], {
-    cwd: DIR,
-    env: { ...process.env, ...env },
-  });
+function launch(name, command, args, options) {
+  const child = spawn(command, args, options);
   children.add(child);
   child.log = '';
   child.on('exit', () => children.delete(child));
@@ -38,8 +45,14 @@ function run(name, script, env) {
   return child;
 }
 
-async function call(method, url, body) {
-  const res = await fetch(API + url, {
+const run = (name, script, env) =>
+  launch(name, process.execPath, [path.join(ROOT, script)], {
+    cwd: DIR,
+    env: { ...process.env, ...env },
+  });
+
+async function call(method, url, body, api = API) {
+  const res = await fetch(api + url, {
     method,
     headers: { 'content-type': 'application/json' },
     body: body && JSON.stringify(body),
@@ -340,6 +353,154 @@ const keys = Object.fromEntries(
   GATES.map((id) => [id, randomBytes(32).toString('hex')]),
 );
 
+/** On `port` and the two after it; `dir` holds the event and the gates' keys. */
+async function startServer(name, dir, port, env = {}) {
+  const server = run(name, 'apps/rally-server/dist/main.js', {
+    DB_TYPE: 'sqlite',
+    DB_PATH: path.join(dir, 'rig.sqlite'),
+    CONFIG_DIR: dir,
+    PORT: String(port),
+    MQTT_PORT: String(port + 1),
+    NTP_PORT: String(port + 2),
+    MDNS_DISABLE: '1',
+    GATES_AUTO_ACCEPT: '',
+    OPEN_BROWSER: '0',
+    ...env,
+  });
+  await until('the server', () => {
+    if (server.exitCode !== null) throw new Error('rally-server exited');
+    return fetch(`http://127.0.0.1:${port}/api/stages`).then(
+      () => true,
+      () => false,
+    );
+  });
+  return server;
+}
+
+/**
+ * Its own server, since gates update only while no stage is active. The one
+ * version, the accepted key and the gates' port are this build's constants, so
+ * they are changed in memory: no setting may do that in the field.
+ */
+async function updatePackagedGate() {
+  const port = 58440;
+  const dir = path.join(DIR, 'updates');
+  const key = randomBytes(32).toString('hex');
+  fs.mkdirSync(dir);
+  fs.writeFileSync(
+    path.join(dir, 'gate-keys.json'),
+    JSON.stringify({ keys: { PACKAGED: key } }),
+  );
+  await promisify(execFile)(process.execPath, [
+    path.join(__dirname, 'package-gate.js'),
+  ]);
+  const pi = await createPi({
+    dir,
+    gateId: 'PACKAGED',
+    key,
+    mqttPort: port + 1,
+    launch,
+    kill,
+  });
+  try {
+    const preload = path.join(dir, 'server.js');
+    fs.writeFileSync(
+      preload,
+      // Resolved like the server's own import, or it changes another copy.
+      `const shared = (file) => require(${JSON.stringify(path.join(ROOT, 'node_modules/@rally-gate/shared/dist/'))} + file);
+shared('version').VERSION = 'v0.2.0';
+shared('gate-heartbeat').GATE_CONFIG_PORT = ${pi.configPort};
+shared('gate-update').GATE_UPDATE_TIMEOUT_MS = 45_000;
+shared('release-signature').RELEASE_PUBLIC_KEYS.push(${JSON.stringify(pi.publicKey)});
+// Where the package has the server, once node has found the real one.
+setImmediate(() => (process.argv[1] = ${JSON.stringify(path.join(dir, 'app/server/dist/main.js'))}));
+`,
+    );
+    const gatesDir = path.join(dir, 'app/gates');
+    const server = await startServer('update-server', dir, port, {
+      NODE_OPTIONS: `--require "${preload.replaceAll('\\', '/')}"`,
+    });
+    const api = `http://127.0.0.1:${port}/api`;
+    const reports = (version) => async () =>
+      (await call('GET', '/gates', null, api)).some(
+        (g) => g.id === 'PACKAGED' && g.version === version,
+      );
+    /** What became of it, once the server and the Pi are both through. */
+    const update = async () => {
+      const started = await call('POST', '/gate-updates', null, api);
+      assert.equal(started.running, true, JSON.stringify(started));
+      const { gates } = await until(
+        'the end of the update',
+        async () => {
+          const state = await call('GET', '/gate-updates', null, api);
+          return !state.running && !pi.updating() && state;
+        },
+        90_000,
+      );
+      assert.equal(pi.pending(), false);
+      return gates[0];
+    };
+
+    await pi.install('v0.1.0');
+    await until('the installed gate', reports('v0.1.0'));
+
+    await pi.release('v0.2.0', gatesDir, { broken: true });
+    assert.deepEqual(await update(), {
+      gateId: 'PACKAGED',
+      status: 'failed',
+      error: 'timeout',
+    });
+    // Tried and undone, not just refused.
+    assert.match(pi.updateLog(), /going back to 0\.1\.0\s+running 0\.1\.0/);
+    assert.equal(await pi.current(), '0.1.0');
+    assert.deepEqual(pi.versions(), ['0.1.0']);
+    await until('the old version again', reports('v0.1.0'));
+
+    await pi.release('v0.2.0', gatesDir);
+    assert.deepEqual(await update(), { gateId: 'PACKAGED', status: 'updated' });
+    assert.equal(await pi.current(), '0.2.0');
+    assert.deepEqual(pi.versions(), ['0.1.0', '0.2.0']);
+    assert.ok(await reports('v0.2.0')());
+
+    // "Update from file", with no server to log in to.
+    await pi.release('v0.3.0', gatesDir);
+    const file = await fetch(`${api}/gate-updates/PACKAGED/file`);
+    assert.equal(file.status, 200);
+    const body = await file.arrayBuffer();
+    await kill(server);
+    await until('the lost connection', () => !pi.connected());
+    const page = `http://127.0.0.1:${pi.configPort}`;
+    const sent = await fetch(`${page}/api/update`, { method: 'POST', body });
+    assert.deepEqual(await sent.json(), { started: true });
+    await until('the new version', () =>
+      fetch(`${page}/api/status`).then(
+        async (res) => (await res.json()).version === 'v0.3.0',
+        () => false,
+      ),
+    );
+    // An open page asks for the status by itself: that proves nothing.
+    for (let i = 0; i < 5; i++) {
+      await sleep(300);
+      await (await fetch(`${page}/api/status`)).text();
+    }
+    assert.ok(pi.pending() && pi.updating());
+    assert.equal((await fetch(page)).status, 200);
+    await until('the end of the update', () => !pi.updating());
+    assert.equal(pi.pending(), false);
+    assert.equal(await pi.current(), '0.3.0');
+  } finally {
+    pi.close();
+  }
+}
+
+if (canRunPi) {
+  scenarios[
+    'gate update from the server: a version that does not start is undone, the next one runs, a file works without a server'
+  ] = updatePackagedGate;
+} else {
+  console.log('- gate update: skipped, on Windows it needs Git Bash');
+}
+
 async function main() {
   // Paired beforehand, so every agent logs in the way it does at an event.
   fs.writeFileSync(path.join(DIR, 'gate-keys.json'), JSON.stringify({ keys }));
@@ -347,24 +508,7 @@ async function main() {
     fs.mkdirSync(path.join(DIR, id));
     fs.writeFileSync(path.join(DIR, id, 'gate.key'), key);
   }
-  const server = run('server', 'apps/rally-server/dist/main.js', {
-    DB_TYPE: 'sqlite',
-    DB_PATH: path.join(DIR, 'rig.sqlite'),
-    CONFIG_DIR: DIR,
-    PORT: String(PORT),
-    MQTT_PORT: String(MQTT_PORT),
-    NTP_PORT: '58432',
-    MDNS_DISABLE: '1',
-    GATES_AUTO_ACCEPT: '',
-    OPEN_BROWSER: '0',
-  });
-  await until('the server', () => {
-    if (server.exitCode !== null) throw new Error('rally-server exited');
-    return fetch(`${API}/stages`).then(
-      () => true,
-      () => false,
-    );
-  });
+  await startServer('server', DIR, PORT);
 
   await call('POST', '/stages', { id: 'A', name: 'A', stageNumber: 1 });
   for (const [gateId, role] of [

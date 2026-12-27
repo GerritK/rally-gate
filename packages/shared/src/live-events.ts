@@ -8,6 +8,7 @@ export type LiveEventType =
   | 'dns'
   | 'gate'
   | 'gate-pairing'
+  | 'gate-updates'
   | 'pending-detections'
   | 'awaiting-detections'
   | 'rally'

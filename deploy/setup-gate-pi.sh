@@ -13,7 +13,16 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 CURRENT=/opt/rally-gate/current
 SERVICE_USER=rally-gate
 
-cat >/etc/systemd/system/rally-gate-agent.service <<EOF
+# put <mode> <path>: the file from stdin, complete or not at all. A power cut in
+# an update must leave the units whole that finish it at the next start.
+put() {
+  cat >"$2.new"
+  chmod "$1" "$2.new"
+  sync "$2.new"
+  mv "$2.new" "$2"
+}
+
+put 0644 /etc/systemd/system/rally-gate-agent.service <<EOF
 [Unit]
 Description=rally-gate gate-agent
 After=network.target
@@ -46,7 +55,7 @@ EOF
 # bad setting turns into a crash loop — and a config UI hosted inside it would
 # die with the thing it exists to repair, leaving SSH as the only way in. See
 # docs/gate-config-ui.md.
-cat >/etc/systemd/system/rally-gate-config.service <<EOF
+put 0644 /etc/systemd/system/rally-gate-config.service <<EOF
 [Unit]
 Description=rally-gate gate config UI
 After=network.target
@@ -76,18 +85,17 @@ EOF
 # shell for whoever gets into the service — `nmcli connection import type openvpn`
 # runs that file's up-script as root — where this one fixes every argument but
 # the SSID and password. See the header of deploy/rally-gate-net.
-install -m 0755 "$HERE/rally-gate-net" /usr/local/sbin/rally-gate-net
+put 0755 /usr/local/sbin/rally-gate-net <"$HERE/rally-gate-net"
 
 # Status sounds from outside the agent: the hotspot watchdog (root) and the
 # settings page's power-off, which runs as $SERVICE_USER already. No root needed.
-cat >/usr/local/bin/rally-gate-beep <<EOF
+put 0755 /usr/local/bin/rally-gate-beep <<EOF
 #!/bin/sh
 if [ "\$(id -u)" = 0 ]; then
   exec runuser -u $SERVICE_USER -- /usr/bin/node $CURRENT/apps/gate/dist/agent/beep-cli.js "\$@"
 fi
 exec /usr/bin/node $CURRENT/apps/gate/dist/agent/beep-cli.js "\$@"
 EOF
-chmod 0755 /usr/local/bin/rally-gate-beep
 
 # Exact commands rather than a blanket rule: on the hotspot and right after
 # power-on a session needs no pass, so what the services can do as root is the
@@ -101,16 +109,45 @@ $SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
 $SERVICE_USER ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl start rally-gate-update
 EOF
 visudo -cf "$SUDOERS" >/dev/null
-install -m 0440 "$SUDOERS" /etc/sudoers.d/rally-gate-config
+put 0440 /etc/sudoers.d/rally-gate-config <"$SUDOERS"
+
+# Installs an update gate-config has stored (docs/updates.md "On a Pi"). It runs
+# this very script while it does, hence `put`: the running copy stays intact.
+put 0755 /usr/local/sbin/rally-gate-update <"$HERE/rally-gate-update"
+
+# exec: started counts as running, so gate-config gets its answer out before it
+# is restarted, and reads as busy until the update is through.
+put 0644 /etc/systemd/system/rally-gate-update.service <<'EOF'
+[Unit]
+Description=rally-gate update
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/rally-gate-update
+EOF
+
+put 0644 /etc/systemd/system/rally-gate-update-check.service <<'EOF'
+[Unit]
+Description=rally-gate update cut off by a restart
+Before=rally-gate-config.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/sbin/rally-gate-update check
+
+[Install]
+WantedBy=multi-user.target
+EOF
 
 # Reachability before the gate has a network — the state the config page is
 # most needed in. Also the recovery path *after* a network that used to work
 # stops working (wrong password, moved out of range, a different router at the
 # next event), which is the difference between a gate a marshal can rescue and
 # one that needs a keyboard.
-cat >/etc/systemd/system/rally-gate-hotspot.service <<'EOF'
+put 0644 /etc/systemd/system/rally-gate-hotspot.service <<'EOF'
 [Unit]
 Description=rally-gate hotspot fallback
 After=NetworkManager.service
@@ -121,7 +158,7 @@ Type=oneshot
 ExecStart=/usr/local/sbin/rally-gate-net watchdog
 EOF
 
-cat >/etc/systemd/system/rally-gate-hotspot.timer <<'EOF'
+put 0644 /etc/systemd/system/rally-gate-hotspot.timer <<'EOF'
 [Unit]
 Description=rally-gate hotspot fallback check
 
@@ -137,7 +174,7 @@ WantedBy=timers.target
 EOF
 
 systemctl daemon-reload
-systemctl enable rally-gate-agent rally-gate-config
+systemctl enable rally-gate-agent rally-gate-config rally-gate-update-check
 # Without NetworkManager the watchdog would just fail every 30s.
 if command -v nmcli >/dev/null; then
   systemctl enable --now rally-gate-hotspot.timer

@@ -24,6 +24,7 @@ async function main() {
     'agent/main.js',
     'agent/beep-cli.js',
     'gate-config/main.js',
+    'update/verify-cli.js',
   ]) {
     const file = join('apps/gate/dist', entry);
     if (!existsSync(join(root, file))) {
@@ -44,6 +45,7 @@ async function main() {
   for (const path of [
     'apps/gate/web/dist',
     'deploy/rally-gate-net',
+    'deploy/rally-gate-update',
     'deploy/setup-gate-pi.sh',
     'deploy/gate-system-level',
     'LICENSE',

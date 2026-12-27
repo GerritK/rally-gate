@@ -9,7 +9,7 @@ import {
 import mqtt, { ErrorWithReasonCode, MqttClient } from 'mqtt';
 import { ulid } from 'ulid';
 import { GATE_KEY_PATH, OUTBOX_DIR } from '../paths';
-import { readBoard } from './board';
+import { readBoard, readSystemLevel } from './board';
 import { config } from './config';
 import { gatePassword, loadGateKey } from './gate-key';
 import { log } from './log';
@@ -135,6 +135,7 @@ export class Uplink {
       capabilities: config.adapter,
       version: VERSION,
       board: this.board,
+      systemLevel: readSystemLevel(),
       ...chrony,
       // Stamped here rather than anywhere upstream: the server subtracts this
       // from arrival time to estimate this gate's clock offset, so it has to be

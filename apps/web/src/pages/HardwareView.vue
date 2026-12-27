@@ -21,10 +21,12 @@ import {
   deleteGate,
   fetchGatePairing,
   fetchGates,
+  fetchGateUpdates,
   openGatePairing,
   gateConfigureUrl,
   powerOffAllGates,
   rejectWaitingGate,
+  startGateUpdates,
   upsertGate,
   type Gate,
 } from '../api/gates';
@@ -36,9 +38,11 @@ import { serverNow } from '../api/time';
 import { fetchStages, type Stage } from '../api/stages';
 import {
   ApiErrorCode,
+  gateUpdateVerdict,
   StageStatus,
   type GatePairingState,
   type GatePowerOffResult,
+  type GateUpdates,
 } from '@rally-gate/shared';
 import {
   formatClockTime,
@@ -52,6 +56,7 @@ import FormDialog from '../components/FormDialog.vue';
 import GateClockChips from '../components/GateClockChips.vue';
 import GateOnlineChip from '../components/GateOnlineChip.vue';
 import GateSimulatedChip from '../components/GateSimulatedChip.vue';
+import GateUpdateStatus from '../components/GateUpdateStatus.vue';
 import GateVersion from '../components/GateVersion.vue';
 import { useRouter } from 'vue-router';
 import { entryName, formatWholeSeconds, isOnline, required } from '../format';
@@ -86,12 +91,30 @@ const stageActive = computed(() =>
 );
 
 /** Never disabled: a disabled button can't say why, so it says it here. */
+function refusedOnStage(): boolean {
+  if (stageActive.value) notifyError(new Error(t('hardware.stageActive')));
+  return stageActive.value;
+}
+
 function onShutDownAll() {
-  if (stageActive.value) {
-    notifyError(new Error(t('hardware.stageActive')));
-    return;
-  }
-  confirmingPowerOff.value = true;
+  confirmingPowerOff.value = !refusedOnStage();
+}
+
+const updates = ref<GateUpdates | null>(null);
+/** The gates `startGateUpdates` would take, by the server's own rule. */
+const updatable = computed(() => {
+  const offer = updates.value?.offer;
+  if (!offer) return 0;
+  return gates.value.filter(
+    (gate) =>
+      gate.address &&
+      isOnline(gate, serverNow.value) &&
+      gateUpdateVerdict(gate, offer) === 'update',
+  ).length;
+});
+
+async function onUpdateGates() {
+  if (!refusedOnStage()) updates.value = await startGateUpdates();
 }
 
 async function onPowerOffAll() {
@@ -253,6 +276,7 @@ useLiveStream(
   {
     gate: (gate) => upsert(gates.value, gate, 'id'),
     'gate-pairing': (state) => (pairing.value = state),
+    'gate-updates': (state) => (updates.value = state),
     detection: noteRead,
     entry: refreshReads,
     stage: refreshGates,
@@ -262,6 +286,7 @@ useLiveStream(
       refreshGates(),
       refreshReads(),
       fetchGatePairing().then((state) => (pairing.value = state)),
+      fetchGateUpdates().then((state) => (updates.value = state)),
     ]),
 );
 </script>
@@ -273,6 +298,16 @@ useLiveStream(
       <v-card-title>{{ $t('hardware.gates') }}</v-card-title>
       <template #append>
         <div class="d-flex flex-wrap justify-end ga-2">
+          <v-btn
+            v-if="can('setup') && (updatable || updates?.running)"
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-update"
+            :loading="updates?.running"
+            @click="onUpdateGates"
+          >
+            {{ $t('hardware.updateGates', { n: updatable }, updatable) }}
+          </v-btn>
           <v-btn
             v-if="can('setup')"
             v-tooltip:bottom="
@@ -417,7 +452,7 @@ useLiveStream(
                 {{ gate.id }}
               </div>
             </td>
-            <td class="text-no-wrap">
+            <td class="text-no-wrap py-1">
               <span
                 v-tooltip:top="
                   gate.lastHeartbeatAt
@@ -444,6 +479,7 @@ useLiveStream(
               >
                 {{ $t('hardware.keyChanged') }}
               </v-chip>
+              <GateUpdateStatus :gate="gate" :updates="updates" />
             </td>
             <td>
               <template v-if="lastReads.get(gate.id)">

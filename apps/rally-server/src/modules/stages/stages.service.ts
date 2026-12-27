@@ -16,6 +16,7 @@ import {
 import { Not, Repository } from 'typeorm';
 import { apiError } from '../../common/api-error';
 import { GateAssignmentsService } from '../gates/gate-assignments.service';
+import { GateUpdatesService } from '../gates/gate-updates.service';
 import { RallyInfoService } from '../rally-info/rally-info.service';
 import { writeClose } from './close-stage';
 import { CreateStageDto, UpdateStageDto } from './dto';
@@ -29,6 +30,7 @@ export class StagesService {
     private readonly gateAssignmentsService: GateAssignmentsService,
     private readonly emitter: EventEmitter2,
     private readonly rallyInfo: RallyInfoService,
+    private readonly gateUpdates: GateUpdatesService,
   ) {}
 
   findAll(): Promise<Stage[]> {
@@ -214,6 +216,8 @@ export class StagesService {
    *
    * Before Start rally only a stage outside the overall runs (shakedown,
    * qualifying), so a rally never starts unnoticed; once closed, none.
+   *
+   * Refused while one of its gates is being updated: it is about to restart.
    */
   async activate(id: string, force: boolean): Promise<Stage> {
     const stage = await this.findOneOrFail(id);
@@ -240,6 +244,21 @@ export class StagesService {
       );
     }
     assertHasFirstStart(stage);
+    const updating = this.gateUpdates.updatingGateId();
+    if (
+      updating &&
+      (await this.gateAssignmentsService.findByStage(id)).some(
+        (a) => a.gateId === updating,
+      )
+    ) {
+      throw new ConflictException(
+        apiError(
+          ApiErrorCode.GATE_UPDATING,
+          `Gate ${updating} is updating; stage ${id} can start in about a minute`,
+          { gate: updating },
+        ),
+      );
+    }
     const { deactivatedStageIds } =
       await this.gateAssignmentsService.activateForStage(id, force);
     // ponytail: not one transaction — a crash mid-loop can leave a bumped
