@@ -275,8 +275,8 @@ inline int detectionJson(const Detection &d, int64_t timeUs, bool timeUnknown,
 // `sentAtUs` 0 while the clock was never set: a 1970 timestamp would read on
 // the server as a gate fifty years off. ntpSynced/ntpOffsetMs are named for
 // chrony, filled from our own client: same meaning, see gate-heartbeat.ts.
-inline int heartbeatJson(const char *version, int64_t sentAtUs, bool synced,
-                         float offsetMs, char *out, size_t size) {
+inline int heartbeatJson(const char *version, const char *board, int64_t sentAtUs,
+                         bool synced, float offsetMs, char *out, size_t size) {
   char sentAt[40] = "";
   if (sentAtUs != 0) {
     char iso[25];
@@ -286,8 +286,9 @@ inline int heartbeatJson(const char *version, int64_t sentAtUs, bool synced,
   char offset[40] = "";
   if (synced) snprintf(offset, sizeof offset, ",\"ntpOffsetMs\":%.3f", offsetMs);
   return snprintf(out, size,
-                  "{\"capabilities\":\"nfc\",\"version\":\"%s\"%s,\"ntpSynced\":%s%s}",
-                  version, sentAt, synced ? "true" : "false", offset);
+                  "{\"capabilities\":\"nfc\",\"version\":\"%s\",\"board\":\"%s\"%s,"
+                  "\"ntpSynced\":%s%s}",
+                  version, board, sentAt, synced ? "true" : "false", offset);
 }
 
 // `kind` is "detections" or "heartbeat".

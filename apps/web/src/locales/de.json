@@ -68,6 +68,7 @@
     "noneOnStage": "Dieser WP sind noch keine Gates zugeordnet.",
     "clock": "Uhr",
     "version": "Version",
+    "board": "Board",
     "simulated": "Kein Decoder",
     "simulatedHint": "Dieses Gate erkennt noch nichts: Wähle auf seiner Einstellungsseite den Decoder.",
     "capabilities": "Fähigkeiten",

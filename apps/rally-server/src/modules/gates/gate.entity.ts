@@ -1,3 +1,4 @@
+import type { GateBoard } from '@rally-gate/shared';
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 @Entity()
@@ -16,6 +17,9 @@ export class Gate {
 
   @Column({ nullable: true })
   version?: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  board?: GateBoard;
 
   /**
    * Where this gate's MQTT connection comes from — observed, not reported,

@@ -92,6 +92,20 @@ describe('GatesService.recordHeartbeat', () => {
     expect(gate?.clockOffsetMs).toBe(4_000);
   });
 
+  it.each([undefined, 'toaster', 7, ['pi']])(
+    'keeps the known board when a heartbeat reports %p',
+    async (board) => {
+      const { service } = makeService({
+        existingGate: { id: 'GATE1', board: 'pi' },
+      });
+
+      const gate = await service.recordHeartbeat('GATE1', { board } as never);
+
+      expect(gate).toMatchObject({ board: 'pi' });
+      expect(gate?.lastHeartbeatAt).toBeInstanceOf(Date);
+    },
+  );
+
   it('records chrony state, and clears it when a heartbeat stops carrying it', async () => {
     const { service } = makeService({ existingGate: { id: 'GATE1' } });
 
@@ -123,6 +137,7 @@ describe('GatesService with an ESP32 gate', () => {
         id: 'CLUB_CHECKIN',
         capabilities: 'nfc',
         version: 'v0.3.0',
+        board: 'xiao-s3',
         clockOffsetMs: 500,
         ntpSynced: true,
         ntpOffsetMs: 0.412,
@@ -133,6 +148,7 @@ describe('GatesService with an ESP32 gate', () => {
     expect(gates.save).toHaveBeenLastCalledWith(
       expect.objectContaining({
         capabilities: 'nfc',
+        board: 'xiao-c5',
         ntpSynced: false,
         ntpOffsetMs: null,
       }),
