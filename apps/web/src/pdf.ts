@@ -326,7 +326,11 @@ function greyLogo(): Promise<string> {
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(img.src);
     return canvas.toDataURL('image/png');
-  })();
+  })().catch((err) => {
+    // Not kept, so the next print tries again.
+    logoPng = undefined;
+    throw err;
+  });
   return logoPng;
 }
 
@@ -336,14 +340,19 @@ let fontFiles: Promise<string[]> | undefined;
 async function addFonts(...docs: jsPDF[]) {
   fontFiles ??= Promise.all(
     FONT_FILES.map(async ({ url }) => {
-      const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${url}: ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
       let binary = '';
       for (let i = 0; i < bytes.length; i += 0x8000) {
         binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       }
       return btoa(binary);
     }),
-  );
+  ).catch((err) => {
+    fontFiles = undefined;
+    throw err;
+  });
   const files = await fontFiles;
   for (const doc of docs) {
     FONT_FILES.forEach(({ family, style }, i) => {
