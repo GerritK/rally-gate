@@ -24,6 +24,7 @@ function makeService(saveImpl: (v: unknown) => Promise<unknown>) {
     {} as never,
     {
       emitAsync: () => Promise.resolve([]),
+      emit: jest.fn(),
     } as never,
   );
 }
@@ -85,7 +86,11 @@ function makeServiceForUpdate(
     findOneBy: jest.fn().mockResolvedValue(existingEntry),
     save: jest.fn().mockImplementation(saveImpl),
   });
-  return new EntriesService(entries as never, {} as never, {} as never);
+  return new EntriesService(
+    entries as never,
+    {} as never,
+    { emit: jest.fn() } as never,
+  );
 }
 
 describe('EntriesService.update', () => {
@@ -130,14 +135,16 @@ describe('EntriesService.update', () => {
       }),
       save: jest.fn().mockImplementation((v: unknown) => Promise.resolve(v)),
     });
+    const emit = jest.fn();
     const service = new EntriesService(
       entries as never,
       {} as never,
-      {} as never,
+      { emit } as never,
     );
 
     await service.update('v1', { driverFirstName: 'Bea' }, 'device-1');
     expect(entries.inserted).toEqual([]);
+    expect(emit).toHaveBeenCalledWith('entry.changed', { entryId: 'v1' });
 
     await service.update('v1', { status: EntryStatus.WITHDRAWN }, 'device-1');
     expect(entries.inserted).toEqual([

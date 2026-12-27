@@ -89,6 +89,7 @@ export class EntriesService {
     }
     // Awaited: a timetable stage running now has its slot by the response.
     await this.emitter.emitAsync('entry.created', saved);
+    this.changed(saved.id);
     return saved;
   }
 
@@ -118,7 +119,7 @@ export class EntriesService {
       entry.classes = classes;
     }
     try {
-      return await this.entries.manager.transaction(async (manager) => {
+      const result = await this.entries.manager.transaction(async (manager) => {
         const saved = await manager.save(Entry, entry);
         // Only the status: it moves results (withdrawn, disqualified); the
         // crew's name or a transponder is not what a protest is about.
@@ -134,6 +135,8 @@ export class EntriesService {
         }
         return saved;
       });
+      this.changed(id);
+      return result;
     } catch (err) {
       if (isUniqueViolation(err)) {
         throw new ConflictException(
@@ -159,6 +162,10 @@ export class EntriesService {
 
   findClass(id: string): Promise<EntryClass | null> {
     return this.classes.findOneBy({ id });
+  }
+
+  private changed(entryId: string | null): void {
+    this.emitter.emit('entry.changed', { entryId });
   }
 
   createClass({ name, main }: EntryClassDto): Promise<EntryClass> {
@@ -189,11 +196,14 @@ export class EntriesService {
         apiError(ApiErrorCode.CLASS_NOT_FOUND, `Class ${id} not found`),
       );
     }
+    this.changed(null);
   }
 
   private async saveClass(entryClass: EntryClass): Promise<EntryClass> {
     try {
-      return await this.classes.save(entryClass);
+      const saved = await this.classes.save(entryClass);
+      this.changed(null);
+      return saved;
     } catch (err) {
       if (isUniqueViolation(err)) {
         throw new ConflictException(

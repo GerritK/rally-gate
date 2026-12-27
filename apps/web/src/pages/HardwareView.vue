@@ -4,7 +4,7 @@ import { useLoad } from '../load';
 import EmptyRow from '../components/EmptyRow.vue';
 import LoadError from '../components/LoadError.vue';
 import { can } from '../api/auth';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ApiError } from '../api/client';
 import {
   fetchEventInfo,
@@ -30,7 +30,8 @@ import {
 } from '../api/gates';
 import { fetchEntries, type Entry } from '../api/entries';
 import { fetchRecentEvents, type DetectionEventRecord } from '../api/events';
-import { closeLiveStream, openLiveStream, upsert } from '../api/live';
+import { upsert, useLiveStream } from '../api/live';
+import { latestOnly } from '../latest-only';
 import { serverNow } from '../api/time';
 import { fetchStages, type Stage } from '../api/stages';
 import {
@@ -54,8 +55,6 @@ import GateSimulatedChip from '../components/GateSimulatedChip.vue';
 import GateVersion from '../components/GateVersion.vue';
 import { useRouter } from 'vue-router';
 import { entryName, formatWholeSeconds, isOnline, required } from '../format';
-
-let gatesSource: EventSource;
 
 const gates = ref<Gate[]>([]);
 const gateAssignments = ref<GateAssignment[]>([]);
@@ -145,15 +144,14 @@ function noteRead(read: DetectionEventRecord) {
   }
 }
 
-async function refreshReads() {
-  const [recent, all] = await Promise.all([
-    fetchRecentEvents(),
-    fetchEntries(),
-  ]);
-  entries.value = all;
-  lastReads.value = new Map();
-  recent.forEach(noteRead);
-}
+const refreshReads = latestOnly(
+  () => Promise.all([fetchRecentEvents(), fetchEntries()]),
+  ([recent, all]) => {
+    entries.value = all;
+    lastReads.value = new Map();
+    recent.forEach(noteRead);
+  },
+);
 
 function readLabel(read: DetectionEventRecord): string {
   if (read.entryId) return entryName(entries.value, read.entryId);
@@ -177,13 +175,10 @@ const lockedGateIds = computed(() => {
   );
 });
 
-async function refreshGates() {
-  [gates.value, gateAssignments.value, stages.value] = await Promise.all([
-    fetchGates(),
-    fetchGateAssignments(),
-    fetchStages(),
-  ]);
-}
+const refreshGates = latestOnly(
+  () => Promise.all([fetchGates(), fetchGateAssignments(), fetchStages()]),
+  (loaded) => ([gates.value, gateAssignments.value, stages.value] = loaded),
+);
 
 function openGateDialog() {
   gateDraft.value = { id: '', name: '' };
@@ -254,26 +249,21 @@ const load = useLoad(async () => {
   }
 });
 
-onMounted(() => {
-  gatesSource = openLiveStream(
-    {
-      gate: (gate) => upsert(gates.value, gate, 'id'),
-      'gate-pairing': (state) => (pairing.value = state),
-      detection: noteRead,
-    },
-    async () => {
-      [gates.value, pairing.value] = await Promise.all([
-        fetchGates(),
-        fetchGatePairing(),
-      ]);
-      await refreshReads();
-    },
-  );
-});
-
-onUnmounted(() => {
-  if (gatesSource) closeLiveStream(gatesSource);
-});
+useLiveStream(
+  {
+    gate: (gate) => upsert(gates.value, gate, 'id'),
+    'gate-pairing': (state) => (pairing.value = state),
+    detection: noteRead,
+    entry: refreshReads,
+    stage: refreshGates,
+  },
+  () =>
+    Promise.all([
+      refreshGates(),
+      refreshReads(),
+      fetchGatePairing().then((state) => (pairing.value = state)),
+    ]),
+);
 </script>
 
 <template>

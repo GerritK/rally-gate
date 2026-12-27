@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   ApiErrorCode,
@@ -44,7 +45,12 @@ export class PenaltiesService {
     private readonly dataSource: DataSource,
     private readonly entriesService: EntriesService,
     private readonly stagesService: StagesService,
+    private readonly emitter: EventEmitter2,
   ) {}
+
+  private changed(entryId: string | null): void {
+    this.emitter.emit('penalty.changed', { entryId });
+  }
 
   findAllTypes(): Promise<PenaltyType[]> {
     return this.types.find({ order: { name: 'ASC' } });
@@ -86,6 +92,7 @@ export class PenaltiesService {
         );
       }
     });
+    this.changed(null);
   }
 
   /** Priced against every penalty of the rally, whatever the filter. */
@@ -173,6 +180,7 @@ export class PenaltiesService {
       });
       return saved;
     });
+    this.changed(dto.entryId);
     return (await this.findAll(dto.entryId)).find((p) => p.id === id)!;
   }
 
@@ -193,6 +201,7 @@ export class PenaltiesService {
         before: penaltySnapshot(penalty),
       });
     });
+    this.changed(penalty.entryId);
   }
 
   /**
@@ -230,7 +239,9 @@ export class PenaltiesService {
       );
     }
     try {
-      return await this.types.save(type);
+      const saved = await this.types.save(type);
+      this.changed(null);
+      return saved;
     } catch (err) {
       if (isUniqueViolation(err)) {
         throw new ConflictException(

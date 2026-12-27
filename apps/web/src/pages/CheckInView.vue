@@ -6,6 +6,8 @@ import { useDisplay } from 'vuetify';
 import { isOutOfEvent, EntryStatus } from '@rally-gate/shared';
 import { fetchEntries, type Entry } from '../api/entries';
 import { fetchEntryClasses, type EntryClass } from '../api/entry-classes';
+import { useLiveStream } from '../api/live';
+import { latestOnly } from '../latest-only';
 import { classesOf } from '../class-query';
 import ClassChip from '../components/ClassChip.vue';
 import CrewName from '../components/CrewName.vue';
@@ -150,8 +152,15 @@ const selectedClasses = computed(() =>
 /** The desk's most common correction, taken with Check in rather than
  *  through Edit. */
 const transponders = ref(toTransponderDrafts(null));
-watch(selected, (v) => (transponders.value = toTransponderDrafts(v)), {
-  immediate: true,
+const typed = computed(() =>
+  JSON.stringify(toTransponderInput(transponders.value)),
+);
+let loadedTransponders = typed.value;
+// Every change to any car reloads the list; what is being typed stays.
+watch(selected, (v, before) => {
+  if (v?.id === before?.id && typed.value !== loadedTransponders) return;
+  transponders.value = toTransponderDrafts(v);
+  loadedTransponders = typed.value;
 });
 const transponderAtDesk = computed(
   () =>
@@ -159,7 +168,8 @@ const transponderAtDesk = computed(
     selected.value?.status === EntryStatus.REGISTERED,
 );
 const withStep = computed(() =>
-  transponderAtDesk.value
+  // Untouched, they stay as another device may have set them.
+  transponderAtDesk.value && typed.value !== loadedTransponders
     ? { transponders: toTransponderInput(transponders.value) }
     : undefined,
 );
@@ -189,14 +199,13 @@ async function onSaved(saved: Entry) {
   search.value?.focus();
 }
 
-async function refresh() {
-  [entries.value, classes.value] = await Promise.all([
-    fetchEntries(),
-    fetchEntryClasses(),
-  ]);
-}
+const refresh = latestOnly(
+  () => Promise.all([fetchEntries(), fetchEntryClasses()]),
+  (loaded) => ([entries.value, classes.value] = loaded),
+);
 
 const load = useLoad(refresh);
+useLiveStream({ entry: refresh }, refresh);
 </script>
 
 <template>

@@ -20,6 +20,8 @@ const LIVE_EVENTS: Record<LiveEventType, string> = {
   'awaiting-detections': 'detection.awaiting-changed',
   rally: 'rally.updated',
   stage: 'stage.changed',
+  entry: 'entry.changed',
+  penalty: 'penalty.changed',
 };
 
 /** What the public page needs; passings, transponders and gates are internal. */
@@ -30,6 +32,8 @@ const PUBLIC_LIVE_EVENTS: LiveEventType[] = [
   'dns',
   'rally',
   'stage',
+  'entry',
+  'penalty',
 ];
 
 @Controller('live')

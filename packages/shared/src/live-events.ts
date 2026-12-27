@@ -12,4 +12,11 @@ export type LiveEventType =
   | 'awaiting-detections'
   | 'rally'
   /** `{ stageId }`: its stage or start order changed, slot times included. */
-  | 'stage';
+  | 'stage'
+  /**
+   * `{ entryId }`: an entry added or edited, a penalty given or deleted. Null
+   * for a class or penalty type, which touches any entry. Only the id, since
+   * the public stream carries them and an entry has transponders.
+   */
+  | 'entry'
+  | 'penalty';

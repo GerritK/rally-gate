@@ -38,6 +38,7 @@ import {
 } from './api/stage-runs';
 import { fetchStartOrder, type StartOrder } from './api/start-order';
 import { type Entry, fetchEntries } from './api/entries';
+import { latestOnly } from './latest-only';
 
 /** Live timing's state: what the server holds for the open stage, kept
  *  current by the live stream. The page's cards and its actions
@@ -69,6 +70,8 @@ export function useLiveData(props: { stageId?: string }) {
     }
     return byRun;
   });
+  /** Runs, splits and DNS pushed so far, see `loadRuns`. */
+  let pushed = 0;
   const pendingDetections = ref<DetectionEventRecord[]>([]);
   const awaitingDetections = ref<DetectionEventRecord[]>([]);
   /** Entries seen at a pre-start gate since their last run. */
@@ -124,10 +127,12 @@ export function useLiveData(props: { stageId?: string }) {
 
   function upsertStageRun(run: StageRun) {
     if (run.stageId !== props.stageId) return;
+    pushed++;
     upsert(stageRuns.value, run, 'id', { first: true });
   }
 
   function upsertSplit(split: StageSplit) {
+    pushed++;
     const splits = rawSplits.value[split.stageRunId] ?? [];
     rawSplits.value[split.stageRunId] = [
       ...splits.filter((s) => s.id !== split.id),
@@ -136,12 +141,14 @@ export function useLiveData(props: { stageId?: string }) {
   }
 
   function removeStageRun({ id }: { id: string }) {
+    pushed++;
     stageRuns.value = stageRuns.value.filter((r) => r.id !== id);
     delete rawSplits.value[id];
   }
 
   function applyDns({ entryId, stageId, dns }: DidNotStart & { dns: boolean }) {
     if (stageId !== props.stageId) return;
+    pushed++;
     const others = dnsIds.value.filter((id) => id !== entryId);
     dnsIds.value = dns ? [...others, entryId] : others;
   }
@@ -154,44 +161,57 @@ export function useLiveData(props: { stageId?: string }) {
    * Refetches every stage rather than patching just the one — a forced
    * activate can close another stage too (see `docs/architecture.md`).
    */
-  async function refreshStages() {
-    [stages.value, gateAssignments.value] = await Promise.all([
-      fetchStages(),
-      fetchGateAssignments(),
-    ]);
-  }
+  const refreshStages = latestOnly(
+    () => Promise.all([fetchStages(), fetchGateAssignments()]),
+    (loaded) => ([stages.value, gateAssignments.value] = loaded),
+  );
+
+  const loadEntries = latestOnly(
+    fetchEntries,
+    (loaded) => (entries.value = loaded),
+  );
+
+  const loadStartOrder = latestOnly(
+    async () => (props.stageId ? fetchStartOrder(props.stageId) : null),
+    (order) => (startOrder.value = order),
+  );
 
   async function reloadStage(stageId: string) {
-    await refreshStages();
-    if (stageId === props.stageId) {
-      startOrder.value = await fetchStartOrder(stageId);
-    }
+    await Promise.all([
+      refreshStages(),
+      stageId === props.stageId && loadStartOrder(),
+    ]);
   }
 
+  const loadRuns: () => Promise<unknown> = latestOnly(
+    async () => {
+      const { stageId } = props;
+      const before = pushed;
+      const [runs, splits, dns] = stageId
+        ? await Promise.all([
+            fetchStageRuns(stageId),
+            fetchSplitsForStage(stageId),
+            fetchDns(stageId),
+          ])
+        : [[], [], []];
+      return { runs, splits, dns, before };
+    },
+    ({ runs, splits, dns, before }) => {
+      stageRuns.value = runs;
+      dnsIds.value = dns.map((row) => row.entryId);
+      const byRun: Record<string, StageSplit[]> = {};
+      for (const split of splits) {
+        (byRun[split.stageRunId] ??= []).push(split);
+      }
+      rawSplits.value = byRun;
+      // Pushed while this was on its way, so it may lack it.
+      if (pushed !== before) return loadRuns();
+    },
+  );
+
   async function loadStage() {
-    if (!props.stageId) {
-      startOrder.value = null;
-      stageRuns.value = [];
-      rawSplits.value = {};
-      atStartIds.value = [];
-      dnsIds.value = [];
-      return;
-    }
-    const [order, runs, splits, dns] = await Promise.all([
-      fetchStartOrder(props.stageId),
-      fetchStageRuns(props.stageId),
-      fetchSplitsForStage(props.stageId),
-      fetchDns(props.stageId),
-      loadAtStart(),
-    ]);
-    startOrder.value = order;
-    stageRuns.value = runs;
-    dnsIds.value = dns.map((row) => row.entryId);
-    const byRun: Record<string, StageSplit[]> = {};
-    for (const split of splits) {
-      (byRun[split.stageRunId] ??= []).push(split);
-    }
-    rawSplits.value = byRun;
+    if (!props.stageId) atStartIds.value = [];
+    await Promise.all([loadStartOrder(), loadRuns(), loadAtStart()]);
   }
 
   watch(() => props.stageId, loadStage);
@@ -218,15 +238,8 @@ export function useLiveData(props: { stageId?: string }) {
       ),
   );
 
-  /** Stages, entries and assignments aren't pushed over SSE, so they're
-   *  loaded here and refreshed explicitly when an action changes them. */
-  async function loadPlan() {
-    [stages.value, entries.value, gateAssignments.value] = await Promise.all([
-      fetchStages(),
-      fetchEntries(),
-      fetchGateAssignments(),
-    ]);
-  }
+  /** The stream only says that these changed, so they're refetched. */
+  const loadPlan = () => Promise.all([refreshStages(), loadEntries()]);
 
   /** Opens the live stream (once: Retry calls this again) and loads what it
    *  keeps current. */
@@ -274,6 +287,9 @@ export function useLiveData(props: { stageId?: string }) {
         dns: applyDns,
         // Another screen moved a slot, delayed, froze or activated.
         stage: ({ stageId }) => reloadStage(stageId),
+        // The start list carries the crews, and who still starts.
+        entry: () => Promise.all([loadEntries(), loadStartOrder()]),
+        penalty: loadPenalties,
         'pending-detections': ({ pending }) => {
           pendingDetections.value = pending;
         },
@@ -282,7 +298,7 @@ export function useLiveData(props: { stageId?: string }) {
           return loadAtStart();
         },
       },
-      loadLive,
+      () => Promise.all([loadPlan(), loadLive()]),
     );
     await loadLive();
   }

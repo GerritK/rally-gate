@@ -5,7 +5,7 @@ import type {
   RallyStatus,
 } from '@rally-gate/shared';
 import { notifyError } from '@rally-gate/ui';
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { API_BASE } from './client';
 import type { DetectionEventRecord } from './events';
 import type { Gate } from './gates';
@@ -24,6 +24,8 @@ interface LivePayloads {
   'awaiting-detections': { awaiting: DetectionEventRecord[] };
   rally: RallyInfo & { status: RallyStatus };
   stage: { stageId: string };
+  entry: { entryId: string | null };
+  penalty: { entryId: string | null };
 }
 
 export type LiveHandlers = {
@@ -101,4 +103,27 @@ export function upsert<T>(
 export function closeLiveStream(source: EventSource): void {
   source.close();
   liveStatus.value = null;
+}
+
+/** `openLiveStream` for as long as the page is up. */
+export function useLiveStream(
+  handlers: LiveHandlers,
+  onOpen: () => unknown,
+): void {
+  let source: EventSource;
+  onMounted(() => (source = openLiveStream(handlers, onOpen)));
+  onUnmounted(() => closeLiveStream(source));
+}
+
+/** For a page of results, small enough to refetch on anything that moves them. */
+export function onResultChange(refresh: () => unknown): LiveHandlers {
+  return {
+    'stage-run': refresh,
+    'stage-run-deleted': refresh,
+    'stage-run-split': refresh,
+    dns: refresh,
+    stage: refresh,
+    entry: refresh,
+    penalty: refresh,
+  };
 }

@@ -23,6 +23,8 @@ import OverallRanking from '../components/OverallRanking.vue';
 import StageRanking from '../components/StageRanking.vue';
 import { fetchStages, type Stage } from '../api/stages';
 import { fetchEntryClasses, type EntryClass } from '../api/entry-classes';
+import { onResultChange, useLiveStream } from '../api/live';
+import { latestOnly } from '../latest-only';
 import { fetchEntries, type Entry } from '../api/entries';
 import { rallyName, rallyStatus } from '../api/rally-info';
 import { overallPdf, printPdf, stagePdf } from '../pdf';
@@ -114,20 +116,22 @@ async function print(all: boolean) {
   printing.value = false;
 }
 
-async function refresh() {
-  current.value = await loadRanking(selectedClassIds.value);
-}
+const refresh = latestOnly(
+  () =>
+    Promise.all([
+      loadRanking(selectedClassIds.value),
+      fetchStages(),
+      fetchEntryClasses(),
+      fetchEntries(),
+    ]),
+  (loaded) =>
+    ([current.value, stages.value, classes.value, entries.value] = loaded),
+);
 
 watch(() => [props.stageId, route.query.classes], refresh);
 
-const load = useLoad(async () => {
-  [, stages.value, classes.value, entries.value] = await Promise.all([
-    refresh(),
-    fetchStages(),
-    fetchEntryClasses(),
-    fetchEntries(),
-  ]);
-});
+const load = useLoad(refresh);
+useLiveStream(onResultChange(refresh), refresh);
 
 function onStageChange(stageId: string) {
   router.push({ path: `/results/stages/${stageId}`, query: route.query });
