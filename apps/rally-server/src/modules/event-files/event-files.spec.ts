@@ -2,6 +2,7 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -313,6 +314,98 @@ describe('EventFilesService', () => {
     } finally {
       db.close();
     }
+  });
+
+  it('backs the open event up when a stage closes, as a file Import takes', async () => {
+    const path = join(dir, 'current.rallygate');
+    eventDb(path, 'Eifel');
+    const db = new Database(path);
+    const service = new EventFilesService(
+      { emit: jest.fn() } as unknown as EventEmitter2,
+      { countBy: jest.fn() } as unknown as Repository<Stage>,
+      {
+        options: { database: path },
+        driver: { databaseConnection: db },
+      } as unknown as DataSource,
+    );
+    try {
+      await service.backUpClosedStage({ stageId: 'WP1' });
+    } finally {
+      db.close();
+    }
+    const [backup, ...others] = readdirSync(join(dir, 'Backups'));
+    expect(backup).toMatch(/^current - WP1 closed \d{6}\.rallygate$/);
+    expect(others).toEqual([]);
+    expect(rallyName(join(dir, 'Backups', backup))).toBe('Eifel');
+    expect(service.info().events.map((e) => e.file)).toEqual([
+      'current.rallygate',
+    ]);
+  });
+
+  it('keeps one final backup once the rally closes, other events keep theirs', async () => {
+    const path = join(dir, 'Eifel.rallygate');
+    eventDb(path, 'Before');
+    const backups = join(dir, 'Backups');
+    mkdirSync(backups);
+    const others = ['Eifel - Day 2 - WP1 closed 101500.rallygate', 'note.txt'];
+    for (const name of ['Eifel - WP1 closed 101500.rallygate', ...others]) {
+      writeFileSync(join(backups, name), '');
+    }
+    const db = new Database(path);
+    try {
+      const service = new EventFilesService(
+        { emit: jest.fn() } as unknown as EventEmitter2,
+        { countBy: jest.fn() } as unknown as Repository<Stage>,
+        {
+          options: { database: path },
+          driver: { databaseConnection: db },
+        } as unknown as DataSource,
+      );
+      await service.backUpClosedRally();
+      // Reopened for a protest, corrected and closed again.
+      db.prepare('UPDATE rally_info SET name = ?').run('Corrected');
+      await service.backUpClosedRally();
+    } finally {
+      db.close();
+    }
+    const final = 'Eifel - rally closed.rallygate';
+    expect(readdirSync(backups).sort()).toEqual([...others, final].sort());
+    expect(rallyName(join(backups, final))).toBe('Corrected');
+  });
+
+  it('keeps the stage backups when the final one fails', async () => {
+    touch('current.rallygate', 10);
+    mkdirSync(join(dir, 'Backups'));
+    const stage = join('Backups', 'current - WP1 closed 101500.rallygate');
+    touch(stage, 10);
+    // Without a database to copy.
+    const { service } = makeService();
+    await service.backUpClosedRally();
+    expect(readdirSync(join(dir, 'Backups'))).toEqual([basename(stage)]);
+  });
+
+  it('deletes the backups with the event only when asked', () => {
+    mkdirSync(join(dir, 'Backups'));
+    const backup = join('Backups', 'other - WP1 closed 101500.rallygate');
+    touch(backup, 10);
+    touch('other.rallygate', 10);
+    const { service } = makeService();
+    expect(service.info().events).toMatchObject([{ backups: 1 }]);
+    service.delete('other.rallygate');
+    expect(existsSync(join(dir, backup))).toBe(true);
+    touch('other.rallygate', 10);
+    service.delete('other.rallygate', true);
+    expect(existsSync(join(dir, backup))).toBe(false);
+  });
+
+  it('closes a stage though the backup fails', async () => {
+    touch('current.rallygate', 10);
+    // A file where the folder should be.
+    writeFileSync(join(dir, 'Backups'), '');
+    const { service } = makeService();
+    await expect(
+      service.backUpClosedStage({ stageId: 'WP1' }),
+    ).resolves.toBeUndefined();
   });
 
   it('in the lobby, opens the last event and creates one from nothing', async () => {

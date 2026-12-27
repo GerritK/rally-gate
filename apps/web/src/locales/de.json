@@ -351,6 +351,8 @@
     "delete": "Veranstaltung löschen",
     "deleteTitle": "{name} löschen?",
     "deleteText": "Die Veranstaltungsdatei wird endgültig gelöscht, mit allen WPs, Nennungen und Zeiten darin. Wer sie behalten will, lädt sie vorher herunter.",
+    "deleteTextBackups": "Die Veranstaltungsdatei wird gelöscht, mit allen WPs, Nennungen und Zeiten darin. Die Sicherungen, die der Server davon gemacht hat, bleiben im Ordner Backups und lassen sich mit Importieren zurückholen, außer du löschst sie mit.",
+    "deleteWithBackups": "Mit Sicherungen löschen",
     "deleted": "{name} gelöscht",
     "download": "Herunterladen",
     "import": "Importieren",

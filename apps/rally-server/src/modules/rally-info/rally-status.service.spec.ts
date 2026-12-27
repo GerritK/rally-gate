@@ -18,7 +18,7 @@ function makeService(
       findOneBy: () => Promise.resolve({ name: 'Rally', status: rally }),
       save: (row: object) => Promise.resolve(saved.push(row)),
     } as never,
-    { emit: jest.fn() } as never,
+    { emit: jest.fn(), emitAsync: jest.fn() } as never,
   );
   const stagesService = {
     findAll: jest.fn().mockResolvedValue([

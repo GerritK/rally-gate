@@ -13,7 +13,12 @@ import {
 import type { Request, Response } from 'express';
 import { rmSync } from 'node:fs';
 import { Private } from '../auth/auth.guard';
-import { CreateEventDto, ImportEventDto, OpenEventDto } from './dto';
+import {
+  CreateEventDto,
+  DeleteEventDto,
+  ImportEventDto,
+  OpenEventDto,
+} from './dto';
 import { EventFilesService } from './event-files.service';
 import { KnownHardwareService } from './known-hardware.service';
 
@@ -59,8 +64,8 @@ export class EventFilesController {
 
   @Delete(':file')
   @HttpCode(204)
-  delete(@Param('file') file: string) {
-    this.eventFilesService.delete(file);
+  delete(@Param('file') file: string, @Query() query: DeleteEventDto) {
+    this.eventFilesService.delete(file, query.backups === 'true');
   }
 }
 

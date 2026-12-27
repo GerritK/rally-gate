@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { currentLocale, notify, t, useConfirm } from '@rally-gate/ui';
+import {
+  currentLocale,
+  notify,
+  t,
+  useChoice,
+  useConfirm,
+} from '@rally-gate/ui';
 import { deleteEvent, downloadUrl, type EventFile } from '../api/event';
 import { eventName } from '../format';
 
@@ -11,17 +17,24 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [file: string]; deleted: [] }>();
 const confirm = useConfirm();
+const choose = useChoice();
 
-async function onDelete(file: string) {
+async function onDelete({ file, backups }: EventFile) {
   const name = eventName(file);
-  const ok = await confirm({
+  const options = {
     title: t('events.deleteTitle', { name }),
-    text: t('events.deleteText'),
+    text: t(backups ? 'events.deleteTextBackups' : 'events.deleteText'),
     confirmText: t('events.delete'),
-    color: 'error',
-  });
-  if (!ok) return;
-  await deleteEvent(file);
+    color: 'error' as const,
+  };
+  const choice = backups
+    ? await choose({
+        ...options,
+        alternativeText: t('events.deleteWithBackups'),
+      })
+    : (await confirm(options)) && 'confirm';
+  if (!choice) return;
+  await deleteEvent(file, choice === 'alternative');
   notify(t('events.deleted', { name }));
   emit('deleted');
 }
@@ -91,7 +104,7 @@ async function onDelete(file: string) {
                   prepend-icon="mdi-delete-outline"
                   :title="$t('events.delete')"
                   base-color="error"
-                  @click="onDelete(event.file)"
+                  @click="onDelete(event)"
                 />
               </v-list>
             </v-menu>

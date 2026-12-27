@@ -49,6 +49,9 @@ export class RallyInfoService {
   async setStatus(status: RallyStatus): Promise<RallyInfo> {
     const name = (await this.get())?.name ?? '';
     await this.rallyInfo.save({ id: RALLY_INFO_ID, name, status });
+    if (status === RallyStatus.CLOSED) {
+      await this.emitter.emitAsync('rally.closed');
+    }
     return this.emitUpdated();
   }
 

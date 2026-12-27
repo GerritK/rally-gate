@@ -122,6 +122,16 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
 - **Download** (organiser only) saves `<date> <name>.rallygate`, the open
   event too: always through SQLite's backup API into a temp file, never a raw
   copy of a file that may be mid-write or have a journal to roll back.
+- **A backup after every stage**: closing a stage writes the event to
+  `Backups/<event> - <stage> closed <hhmmss>.rallygate` in the same folder,
+  through SQLite's backup too. Closing the rally writes
+  `<event> - rally closed.rallygate`, with the corrections since, and only once
+  that is complete removes the event's stage backups; closing it again after a
+  reopen replaces it. Not listed as events; Import brings one back. Delete
+  keeps them unless asked ("Delete with backups"), since a wrong Delete is one
+  reason to need them, and nothing removes them by age. A failed backup is an
+  error in the console and never keeps a stage or the rally from closing. None
+  with `DB_PATH` or Postgres. Same disk, so it doesn't replace Download.
 - **Import** (organiser only) puts a `.rallygate` file into the folder,
   listed but not opened (opening is a switch). Checked in a temp file before
   it lands there: at most 100 MB (413 `importTooLarge`), a SQLite file with

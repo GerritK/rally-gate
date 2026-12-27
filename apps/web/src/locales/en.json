@@ -351,6 +351,8 @@
     "delete": "Delete event",
     "deleteTitle": "Delete {name}?",
     "deleteText": "The event file is deleted for good, with every stage, entry and time in it. Download it first to keep a copy.",
+    "deleteTextBackups": "The event file is deleted with every stage, entry and time in it. The backups the server made of it stay in the Backups folder, and Import brings one back, unless you delete them too.",
+    "deleteWithBackups": "Delete with backups",
     "deleted": "{name} deleted",
     "download": "Download",
     "import": "Import",

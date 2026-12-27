@@ -36,3 +36,10 @@ export class ImportEventDto {
   @IsIn(['true'])
   replace?: string;
 }
+
+export class DeleteEventDto {
+  /** Its backups too. */
+  @IsOptional()
+  @IsIn(['true'])
+  backups?: string;
+}
