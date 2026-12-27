@@ -157,7 +157,7 @@ Wraps [OpenStint](https://github.com/zsellera/openstint) on an RTL-SDR. gate-age
 spawns `chrt -f 70 openstint_rtlsdr -t -g <OPENSTINT_GAIN> -s /var/lib/openstint`
 and reads its **stdout**: OpenStint prints every message it also publishes over
 ZeroMQ, so there is no ZeroMQ client and nothing native to compile. Upstream
-source checked 2026-10-03 (`512e8da`).
+source checked 2026-12-27 (`v261117`).
 
 A passing is
 `P <timestamp_ms> <transponder_type> <transponder_id> <rssi> <hit_count> <pass_duration_us> <mer>`,
@@ -167,8 +167,14 @@ and upstream may append more, so only a minimum length is checked.
 - **`-t` changes only the reported field.** `reporting_timestamp` in upstream
   `src/commons.cpp` converts the steady-clock time to system time at report
   time; passing detection, dedup and `pass_duration` stay on the steady clock.
-  So the timestamp is used directly. It is the RSSI-weighted centre of the
-  passing, stamped at decode time — no pipe or event-loop jitter.
+  So the timestamp is used directly. It is the centre of the passing, between
+  the two wire crossings where the signal shows them, on the decoder's own
+  clock — no pipe or event-loop jitter.
+- **A car parked on the loop is timed when it drives off** (since `v261117`):
+  a signal level for over 1s counts as parked, and the passing is the
+  departure, not the middle of the stay. Automatic, no option. Older versions
+  report the middle. The installer takes the newest package each time it
+  runs; `apt-cache policy openstint` on the gate shows installed and available.
 - A passing is reported **~250ms after the car leaves the loop**. A timestamp
   lagging receipt by more than 5s, or ahead of it, falls back to receipt time
   with a warning (decoder without `-t`, or a stepped clock).
