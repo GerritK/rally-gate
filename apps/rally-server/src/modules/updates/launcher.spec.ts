@@ -15,6 +15,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const REPO = join(__dirname, '../../../../..');
 
+// Real processes: longer than `until` waits, which says what is missing.
+jest.setTimeout(30_000);
+
 /**
  * deploy/standalone/start.js as version 0.4.0, with stand-ins for the servers.
  * `scripts/test-update.js` goes through the same with a real package.
