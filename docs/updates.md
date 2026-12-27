@@ -1,6 +1,7 @@
 # Updates
 
-**Built so far: step 1, "One release, one signature".** The rest is concept. How the server, Pi gates and ESP32
+**Built so far:** step 1 ("One release, one signature"), "Event files", the
+gate's `board`, and starting and setting up a server without a screen. The rest is concept. How the server, Pi gates and ESP32
 gates get a new version without a terminal, an SD card or a USB cable.
 
 ## What the organiser does
@@ -145,6 +146,8 @@ the download link instead of the button.
 
 ### Event files
 
+Built; the details are in `deployment-modes.md` "New / open event".
+
 `synchronize` changes an event's tables as soon as a new version opens it, and
 the old version may not be able to read it afterwards. So the version that last
 opened an event is stored in it, read before TypeORM touches the file:
@@ -182,12 +185,32 @@ While a gate updates, activating a stage that uses it is refused ("CLUB_START_1
 is updating, about a minute"). That ends with the gate's success or failure, and
 after 5 minutes at the latest: a hung update must never block a stage.
 
-New in the heartbeat: `board` (`pi`, `xiao-s3`, `xiao-c5`), in
-`packages/shared`, the firmware and `test/mqtt-messages.txt`.
+The heartbeat carries `board` (`pi`, `xiao-s3`, `xiao-c5`), and from a Pi also
+`systemLevel` ("On a Pi"), so the dashboard knows both before it offers anything.
 
-The same endpoint is an **Update from file** button on the gate's own page.
-That covers a gate that can't reach its server: a phone on the emergency Wi-Fi
-is enough.
+**What is sent** is one body, `application/octet-stream`, the same for every kind
+of gate, all numbers big-endian:
+
+| Bytes | |
+|---|---|
+| 4 | `RGU1` |
+| 2 | length of the signature |
+| 4 | length of the manifest |
+| … | `release.json.sig`, then `release.json`, both as in `app/gates/` |
+| rest | the file the manifest lists for this gate's board |
+
+The gate reads the body to its end even when it already knows it will refuse:
+closing early would lose the answer. Then it answers
+
+- 200 `{ "started": true }`: complete, hash and signature right, restart follows;
+- 403 `{ "error": "locked" }`: no pass, as for every change;
+- 409 `{ "error": … }`: `notNewer`, `waitingDetections`, `systemLevel`, `busy`;
+- 400 `{ "error": … }`: `invalid` (format, signature, hash), `wrongBoard`;
+- 507 `{ "error": "noSpace" }`.
+
+The same endpoint is an **Update from file** button on the gate's own page, for a
+gate that can't reach its server: a phone on the emergency Wi-Fi is enough. The
+file is exactly that body, downloaded from the gate's page on the dashboard.
 
 ### On a Pi
 
@@ -255,10 +278,10 @@ are therefore fixed from the first version with updates, as the exception to
 "no backwards compatibility" in the root `CLAUDE.md`:
 
 - the gate's broker login and the config pass,
-- the heartbeat's `version` and `board`,
+- the heartbeat's `version`, `board` and `systemLevel`,
 - the detection: new fields only. After "Back to 0.4.0" the gates are newer than
   their server, and must keep timing,
-- `POST /api/update` and its answers,
+- `POST /api/update`, its body and its answers,
 - the format of `release.json` and the signature; new fields only.
 
 Enforced by a test: `npm run test:rig` updates **the last released** gate package
