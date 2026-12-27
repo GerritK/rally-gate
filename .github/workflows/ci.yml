@@ -7,6 +7,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  # A release waits for these too (standalone.yml).
+  workflow_call:
 
 jobs:
   verify:

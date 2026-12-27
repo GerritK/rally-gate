@@ -62,7 +62,7 @@ docker compose -f deploy/docker-compose.yml up                                  
 docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up      # + simulated gate-agents
 ```
 
-CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → server lint:check → all workspace tests → build → test rig), `firmware` (PlatformIO tests and build), `headless-stack` (boots the compose stack against Postgres). `standalone.yml` builds and smoke-tests the packages on tags. **Keep master green**: development Pis install `curl | bash` off master, and every release is cut from it. Users install from the latest release, whose installers are pinned to its tag.
+CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → server lint:check → all workspace tests → build → test rig), `firmware` (PlatformIO tests and build), `headless-stack` (boots the compose stack against Postgres). `standalone.yml` builds and smoke-tests the packages on tags and releases them only if CI passes on the tag. **Keep master green**: development Pis install `curl | bash` off master, and every release is cut from it. Users install from the latest release, whose installers are pinned to its tag.
 
 ## Working rules
 
