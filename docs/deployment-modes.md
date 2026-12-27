@@ -27,10 +27,9 @@ build time.
 
 `scripts/package-standalone.js` builds, for the OS it runs on: a Windows `.zip`
 with `Rally Gate.exe`, a macOS `.zip` with `Rally Gate.command`, or a Linux
-`.tar.gz` with `rally-gate.sh`. No Windows installer for now: with ~100 files
-a zip unpacks quickly, and it needs no admin rights beyond the firewall
-prompt. What it costs: no Start menu entry, and Explorer lets a marshal
-double-click the launcher *inside* the zip, where it fails. CI builds all four,
+`.tar.gz` with `rally-gate.sh`. For Windows there is also a setup made from the
+same package ("The Windows setup"); the `.zip` stays, because updates download
+it. CI builds all four,
 Linux for x64 and arm64 (`.github/workflows/standalone.yml`, on a `v*` tag or by hand) and starts each
 one as a smoke test.
 
@@ -52,6 +51,36 @@ dashboard in the browser. The console shows only the dashboard URL, the event
 file, warnings and errors (`LOG_LEVEL=warn`; unset it for the full Nest log).
 Event files live in `~/Documents/Rally Gate/` (`EVENTS_DIR` overrides the
 folder); `DB_PATH` pins one file and turns switching off — see below.
+
+### The Windows setup
+
+`iscc /DVersion=<version> deploy\standalone\setup.iss` (Inno Setup 6) turns the
+package in `dist-standalone/` into `rally-gate-<version>-windows-x64-setup.exe`:
+a Start menu entry, an optional desktop icon, an uninstaller. It saves the user
+the unzipping, and double-clicking the launcher *inside* the zip, where it fails.
+
+- **For the logged-in user, without admin rights**, in
+  `%LOCALAPPDATA%\Programs\Rally Gate`. Not in `%LOCALAPPDATA%\Rally Gate`, which
+  is the updater's.
+- **It brings only the launcher and a first version.** Updates stay as described
+  under "Updating" and never run a setup. Windows therefore lists Rally Gate
+  without a version number: it would be the first one forever.
+- **A newer setup over an older one** replaces the launcher and all of `app/`; it
+  is how someone who used the setup gets past `minLauncher`. What the updater has
+  installed stays, and the launcher decides as always: a newer version there
+  runs on, an older one is passed over and removed after the next update.
+- **It refuses while any `Rally Gate.exe` runs**, and so does uninstalling: it
+  asks to close it and never closes it itself. By process name, which also finds
+  an updated version and one started from an unzipped package.
+- **Uninstalling removes** the program and, by name, what the updater writes:
+  `versions` and `current.json`. It never looks into `Documents\Rally Gate`. The
+  firewall rules and the port reservations stay, since removing them takes admin
+  rights; `guide/install.md` "Uninstalling on Windows" says how.
+- **`release.json` lists it** as `windows-x64-setup`, so it is signed. A server
+  asks for `windows-x64`, the package, and never for this one.
+
+`node scripts/test-setup.js` installs, starts, installs again and uninstalls it
+silently in throwaway folders; CI runs it on every build of the packages.
 
 ### On a Raspberry Pi
 
@@ -139,7 +168,7 @@ shortcuts point to it. Newer versions go into a folder per user, not under
   the event that was open, so without a screen this ends in the lobby, which
   offers the copy ("New / open event").
 - **`minLauncher`** in `release.json` newer than the launcher: the lobby links to
-  the release instead of offering Update.
+  the release instead of offering Update, for the setup or the package.
 
 A launcher stays in use for many versions. What it shares with them is therefore
 fixed: exit code 75, `current.json`, `LOBBY`, `NO_SCREEN`, the `RALLY_GATE_*` variables,

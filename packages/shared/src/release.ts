@@ -1,6 +1,8 @@
 /** What a release file is for. */
 export const RELEASE_TARGETS = [
   'windows-x64',
+  // Listed so that it is signed too; a server only ever asks for the package.
+  'windows-x64-setup',
   'macos-arm64',
   'linux-x64',
   'linux-arm64',

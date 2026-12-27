@@ -20,6 +20,7 @@ const { RELEASE_PUBLIC_KEYS, verifyReleaseManifest } = require(
 
 const FILE_SUFFIX = {
   'windows-x64': 'windows-x64.zip',
+  'windows-x64-setup': 'windows-x64-setup.exe',
   'macos-arm64': 'macos-arm64.zip',
   'linux-x64': 'linux-x64.tar.gz',
   'linux-arm64': 'linux-arm64.tar.gz',

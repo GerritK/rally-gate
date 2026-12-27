@@ -5,25 +5,38 @@ and the one Rally Gate is built for first.
 
 ## On a laptop
 
-1. Download the package for your system from
-   [Releases](https://github.com/GerritK/rally-gate/releases) and unzip it.
-   Nothing else has to be installed.
-2. Open the unzipped folder and double-click **Rally Gate**
-   (`Rally Gate.exe` on Windows, `Rally Gate.command` on macOS,
-   `rally-gate.sh` on Linux). On Windows, unzip first: started from inside the
-   zip it fails.
-3. A small console window opens, and your browser opens the dashboard.
-   **Closing the console window stops the server**, so leave it open for the
-   whole event.
+Everything is under
+[Releases](https://github.com/GerritK/rally-gate/releases). Nothing else has to
+be installed.
+
+**Windows:** download the file ending in `windows-x64-setup.exe` and run it. It
+asks only whether you want a desktop icon and needs no administrator. After that,
+**Rally Gate** is in the Start menu.
+
+**macOS and Linux:** download the package for your system, unzip it, open the
+folder and double-click **Rally Gate** (`Rally Gate.command` on macOS,
+`rally-gate.sh` on Linux).
+
+A small console window opens, and your browser opens the dashboard.
+**Closing the console window stops the server**, so leave it open for the
+whole event.
+
+**Windows without installing**, for example from a USB stick: download the file
+ending in `windows-x64.zip` instead, unzip it and double-click `Rally Gate.exe`
+in the folder. Unzip first: started from inside the zip it fails.
 
 The first start asks a few things once:
 
 - **Windows firewall:** allow it. Without that, gates and tablets can't reach
   the laptop.
-- **"Unknown publisher" warnings:** the package isn't signed yet. On Windows
-  choose *More info → Run anyway*. On macOS right-click the file and choose
+- **"Unknown publisher" warnings:** Rally Gate isn't signed yet, neither the setup
+  nor the packages. On Windows choose *More info → Run anyway*. On macOS right-click the file and choose
   *Open*; on newer macOS versions allow it under *System Settings → Privacy &
   Security → Open Anyway*.
+
+**From the unzipped folder to the setup:** close Rally Gate, run the setup, then
+delete the old folder and your shortcuts to it. Your events are not in that
+folder, so they are all still there.
 
 ## Choosing an event
 
@@ -107,17 +120,19 @@ on the new version. Nothing updates without that click, and without internet
 you simply see nothing.
 
 - **Keep starting the same Rally Gate as before.** The new version is stored
-  separately on the laptop, and your old shortcut starts it. Don't delete the
-  folder you unzipped.
+  separately on the laptop, and the Start menu entry or your old shortcut starts
+  it. If you unzipped a package, don't delete that folder.
 - **Your events stay.** They are in *Documents → Rally Gate*.
 - **Not during a rally:** while the event you had open last is running, the
   update is refused. Open it and choose *Close rally* under **Setup** first.
 - **If the new version doesn't start,** the old one comes back by itself after a
   minute at most and says so. No event was changed.
 - **If a download fails,** nothing was changed. Click **Update** again.
-- If the page offers **Download** instead of *Update*, that version needs a new
-  package: download and unzip it, and use its folder instead of the old one.
-  You can always update this way too.
+- If the page offers **Download** instead of *Update*, that version has to be
+  installed by hand. If you used the setup, download the new one, close Rally
+  Gate and run it. If you unzipped a package, unzip the new one and use its
+  folder instead of the old one, or change to the setup now. You can always
+  update this way too.
 
 On a Raspberry Pi, the update is at the bottom of the **Setup** page, for the
 organiser. It also waits until no stage is active. The Pi is away for a minute or
@@ -141,3 +156,28 @@ message names the version you need. To go on with the older version, choose
 nothing entered since then, and appears in the list as an event of its own. After
 **Back to**, a Raspberry Pi therefore waits on *Choose an event* with that
 button.
+
+## Uninstalling on Windows
+
+Close Rally Gate, then *Settings → Apps → Installed apps → Rally Gate →
+Uninstall*. That removes the program and the updates it downloaded. **Your events
+stay** in *Documents → Rally Gate*, with the backups and the organiser password;
+delete that folder yourself if you want them gone.
+
+Windows also keeps the firewall permission and the three network ports reserved
+for Rally Gate. Both do no harm, and removing them needs an administrator, so the
+uninstaller leaves them alone. To remove them too, right-click the Start button,
+choose *Terminal (Admin)* and paste:
+
+```powershell
+Remove-NetFirewallRule -DisplayName rally-gate
+foreach ($ip in 'ipv4', 'ipv6') {
+  netsh int $ip delete excludedportrange protocol=tcp startport=57430 numberofports=1
+  netsh int $ip delete excludedportrange protocol=tcp startport=57431 numberofports=1
+  netsh int $ip delete excludedportrange protocol=udp startport=57432 numberofports=1
+}
+```
+
+If you used the unzipped package instead of the setup, delete its folder. The
+updates are in the folder `%LOCALAPPDATA%\Rally Gate`: type that into the address
+bar of the Explorer and delete what is in there.

@@ -353,7 +353,7 @@
     "running": "Auf diesem Computer läuft {version}",
     "changes": "Was sich geändert hat",
     "start": "Aktualisieren",
-    "byHand": "Diese Version lässt sich nicht von hier aus installieren. Lade sie herunter und nimm ihren Ordner statt des alten, oder starte auf einem Raspberry Pi noch einmal den Installer. Deine Veranstaltungen bleiben.",
+    "byHand": "Diese Version lässt sich nicht von hier aus installieren. Lade sie herunter, schließe Rally Gate und führe unter Windows das Setup aus. Oder entpacke das neue Paket und nimm seinen Ordner statt des alten. Auf einem Raspberry Pi startest du noch einmal den Installer. Deine Veranstaltungen bleiben.",
     "download": "Herunterladen",
     "progress": "Fortschritt der Aktualisierung",
     "steps": {
