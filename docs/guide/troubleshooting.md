@@ -10,8 +10,10 @@ by hand with **Start now** and **Finish now**, and fix it afterwards with
 Check its power, then its Wi-Fi: if your phone sees a Wi-Fi called
 `rally-gate-<name>`, the gate found no network and opened its own. Join it
 (password `rally-gate` unless you changed it) and connect the gate to the
-rally Wi-Fi under **Network**. If the gate is simply far away, the Wi-Fi
-doesn't reach: move the router or add an access point. Passings a gate takes
+rally Wi-Fi under **Network**. If only the router was off,
+just disconnect your phone from the gate's Wi-Fi: the gate returns by itself
+within a few minutes. If the gate is simply far away, the Wi-Fi doesn't
+reach: move the router or add an access point. Passings a gate takes
 while offline are sent when it reconnects.
 
 **It never appears on Hardware.**

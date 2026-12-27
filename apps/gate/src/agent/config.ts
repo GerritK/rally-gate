@@ -3,8 +3,14 @@ import { BeamEdge } from './adapters/beam.adapter';
 
 const { settings, invalid } = readSettings(process.env);
 
-/** Fields of gate.env that break their rule; main.ts refuses to start on any. */
-export const invalidSettings = invalid;
+/**
+ * Fields of gate.env that break their rule; main.ts refuses to start on any.
+ * Not the hotspot password: the agent doesn't use it, and `rally-gate-net`
+ * falls back to its default.
+ */
+export const invalidSettings = invalid.filter(
+  (name) => name !== 'HOTSPOT_PASSWORD',
+);
 
 /** Everything gate-agent reads from its environment (gate.env on a Pi). */
 export const config = {
