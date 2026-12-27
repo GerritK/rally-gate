@@ -5,10 +5,20 @@ import { isReleaseVersion, ReleaseFile, ReleaseManifest } from './release';
 
 /**
  * The accepted ECDSA P-256 public keys as PEM: main, then reserve, whose
- * private half is kept offline (docs/updates.md "Signing keys"). While empty,
- * nothing verifies and no release can be made.
+ * private half is kept offline (docs/updates.md "Signing keys").
  */
-export const RELEASE_PUBLIC_KEYS: readonly string[] = [];
+export const RELEASE_PUBLIC_KEYS: readonly string[] = [
+  `-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcbL1UbreNbLFcwpFdVazWeEcC5L7
+JsdsmUCR5EqcKFKNPtWYowONA20IEWRYmJV85xXJYHGjNPpLafbjsLVLwg==
+-----END PUBLIC KEY-----
+`,
+  `-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaJ9j9ZtgWp8ySdl0RDjeVZd1QVku
+RKGXOqzIfvTepfp43IaHqh/WLLPy0SerscRM7Lk0/NJrl3Rl/LEdVKIkXg==
+-----END PUBLIC KEY-----
+`,
+];
 
 /**
  * The manifest, or null unless one of the keys signed exactly these bytes.
