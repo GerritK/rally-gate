@@ -80,6 +80,14 @@ only (`auth.md` "Who sees what"), who may change what is `auth.md` too.
   the page's own stream (`liveStatus` in `api/live.ts`), never a second
   connection. The rally status rides on that stream too; a page without
   one refetches it on navigation.
+- **Every page used while the rally runs has the stream** (`useLiveStream`):
+  Live timing, Results, Entries, Check-in, an entry's page, Hardware, the
+  public page. Setup has none, since a refetch would throw away what is being
+  typed. What refetches on a push goes through `latestOnly`, so an answer
+  overtaken by a newer one is dropped.
+- **Two devices may edit one entry**: the dialog sends only the fields changed
+  in it (`changedFields`), Check-in the transponders only if touched. The same
+  field on both: the last save wins.
 - **Live timing loads its data directly, not only when the live stream opens**:
   with enough tabs open the stream sits pending (six connections per host,
   `api.md` "Live").

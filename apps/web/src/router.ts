@@ -28,11 +28,13 @@ export const router = createRouter({
     {
       path: '/results/overall',
       component: () => import('./pages/ResultsView.vue'),
+      meta: { live: true },
     },
     {
       path: '/results/stages/:stageId',
       component: () => import('./pages/ResultsView.vue'),
       props: true,
+      meta: { live: true },
     },
     { path: '/setup', component: () => import('./pages/SetupView.vue') },
     {
@@ -99,15 +101,21 @@ export const router = createRouter({
       props: true,
       meta: { live: true },
     },
-    { path: '/entries', component: () => import('./pages/EntriesView.vue') },
+    {
+      path: '/entries',
+      component: () => import('./pages/EntriesView.vue'),
+      meta: { live: true },
+    },
     {
       path: '/entries/check-in',
       component: () => import('./pages/CheckInView.vue'),
+      meta: { live: true },
     },
     {
       path: '/entries/:entryId',
       component: () => import('./pages/EntryDetailView.vue'),
       props: true,
+      meta: { live: true },
     },
   ],
 });

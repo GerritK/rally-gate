@@ -17,6 +17,8 @@ function received(principal: Principal | null): LiveEventType[] {
     'detection.pending-changed',
     'detection.awaiting-changed',
     'rally.updated',
+    'entry.changed',
+    'penalty.changed',
   ]) {
     emitter.emit(event, {});
   }
@@ -25,8 +27,14 @@ function received(principal: Principal | null): LiveEventType[] {
 }
 
 describe('LiveController', () => {
-  it('sends anonymous visitors runs, splits and the rally only', () => {
-    expect(received(null)).toEqual(['stage-run', 'stage-run-split', 'rally']);
+  it('sends anonymous visitors only what the public page shows', () => {
+    expect(received(null)).toEqual([
+      'stage-run',
+      'stage-run-split',
+      'rally',
+      'entry',
+      'penalty',
+    ]);
   });
 
   it('sends a login everything', () => {
@@ -35,6 +43,6 @@ describe('LiveController', () => {
       device: null,
       invitation: null,
     };
-    expect(received(marshal)).toHaveLength(7);
+    expect(received(marshal)).toHaveLength(9);
   });
 });

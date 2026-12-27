@@ -106,6 +106,8 @@ reconnect.
 - `stage-run-deleted` — `{ id, stageId }`: a cancelled countdown or a deleted run
 - `dns` — `{ entryId, stageId, dns }`: a DNS row written (`true`, by a marshal or closing the stage) or deleted
 - `stage` — `{ stageId }`: the stage or its start order changed (edit, freeze, unfreeze, activate, close, Delay, New slot); clients reload both, so a slot time is never stale on another screen. Public
+- `entry` — `{ entryId }`: an entry was added or edited; `null` when a class was, which can touch any. Clients refetch: only the id, since the public stream carries it and an entry has transponders
+- `penalty` — `{ entryId }`: a penalty was given or deleted; `null` when a penalty type changed, which reprices all of its penalties
 - `gate` — a `Gate` on each heartbeat
 - `gate-pairing` — `GatePairingState` on every change, a waiting gate's retry too
 - `pending-detections` — `{ pending }`, `awaiting-detections` — `{ awaiting }`:
@@ -113,8 +115,8 @@ reconnect.
 - `rally` — `RallyInfo` on every change, status included; every stream
   carries it, so the app bar follows on any page with one
 
-Without a login the stream carries `stage-run`, `stage-run-deleted`, `stage-run-split`, `dns`, `stage` and `rally`
-only: passings, transponders and gates are internal.
+Without a login the stream carries `stage-run`, `stage-run-deleted`, `stage-run-split`, `dns`, `stage`, `entry`,
+`penalty` and `rally` only: passings, transponders and gates are internal.
 
 A gate's own configuration is not here: gate-config (`apps/gate`) serves it on the gate
 itself, port 57439 (`/api/config`, `/api/fields`, `/api/status`, `/api/decoder`, `/api/network`,

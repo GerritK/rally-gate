@@ -7,6 +7,8 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { fetchEntries, type Entry } from '../api/entries';
 import { fetchEntryClasses, type EntryClass } from '../api/entry-classes';
+import { useLiveStream } from '../api/live';
+import { latestOnly } from '../latest-only';
 import { classesOf } from '../class-query';
 import ClassChip from '../components/ClassChip.vue';
 import CrewName from '../components/CrewName.vue';
@@ -27,14 +29,13 @@ function replace(saved: Entry) {
   entries.value = entries.value.map((v) => (v.id === saved.id ? saved : v));
 }
 
-async function refresh() {
-  [entries.value, classes.value] = await Promise.all([
-    fetchEntries(),
-    fetchEntryClasses(),
-  ]);
-}
+const refresh = latestOnly(
+  () => Promise.all([fetchEntries(), fetchEntryClasses()]),
+  (loaded) => ([entries.value, classes.value] = loaded),
+);
 
 const load = useLoad(refresh);
+useLiveStream({ entry: refresh }, refresh);
 </script>
 
 <template>

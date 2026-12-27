@@ -6,7 +6,7 @@ import { isQueued } from '../countdown';
 import { serverNow } from '../api/time';
 import { StageRunStatus } from '@rally-gate/shared';
 import { t } from '@rally-gate/ui';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   fetchOverallClassification,
@@ -15,11 +15,12 @@ import {
   type StageResults,
 } from '../api/classification';
 import { fetchEntryClasses, type EntryClass } from '../api/entry-classes';
-import { closeLiveStream, openLiveStream } from '../api/live';
+import { onResultChange, useLiveStream } from '../api/live';
 import { fetchDns, fetchStageRuns, type StageRun } from '../api/stage-runs';
 import { fetchStages, type Stage } from '../api/stages';
 import { fetchStartOrder, type StartOrder } from '../api/start-order';
 import { classFilterLabel, useClassQuery } from '../class-query';
+import { latestOnly } from '../latest-only';
 import CarName from '../components/CarName.vue';
 import ClockTime from '../components/ClockTime.vue';
 import ClassFilter from '../components/ClassFilter.vue';
@@ -49,7 +50,6 @@ const stageRuns = ref<StageRun[]>([]);
 const dnsIds = ref<string[]>([]);
 const stageResults = ref<StageResults | null>(null);
 const overall = ref<OverallPlacing[] | null>(null);
-let liveSource: EventSource;
 
 const stage = computed(() => stages.value.find((s) => s.id === props.stageId));
 
@@ -120,46 +120,42 @@ const rows = computed(() =>
   }),
 );
 
-async function refresh() {
-  stages.value = await fetchStages();
-  const stageId = props.stageId;
-  if (!stageId) {
-    overall.value = await fetchOverallClassification(selectedClassIds.value);
-    return;
-  }
-  [startOrder.value, stageRuns.value, stageResults.value, dnsIds.value] =
-    await Promise.all([
-      fetchStartOrder(stageId),
-      fetchStageRuns(stageId),
-      fetchStageResults(stageId, selectedClassIds.value),
-      fetchDns(stageId).then((rows) => rows.map((row) => row.entryId)),
+const refresh = latestOnly(
+  async () => {
+    const { stageId } = props;
+    const [plan, allClasses, ranking, onStage] = await Promise.all([
+      fetchStages(),
+      fetchEntryClasses(),
+      stageId ? null : fetchOverallClassification(selectedClassIds.value),
+      stageId
+        ? Promise.all([
+            fetchStartOrder(stageId),
+            fetchStageRuns(stageId),
+            fetchStageResults(stageId, selectedClassIds.value),
+            fetchDns(stageId).then((rows) => rows.map((row) => row.entryId)),
+          ])
+        : null,
     ]);
-}
+    return { plan, allClasses, ranking, onStage };
+  },
+  ({ plan, allClasses, ranking, onStage }) => {
+    stages.value = plan;
+    classes.value = allClasses;
+    if (ranking) overall.value = ranking;
+    if (onStage) {
+      [startOrder.value, stageRuns.value, stageResults.value, dnsIds.value] =
+        onStage;
+    }
+  },
+);
 
 watch(() => [props.stageId, route.query.classes], refresh);
 
 // Loaded directly too, not only once the stream opens: a stream that never
 // connects would leave the page empty without a word.
-const load = useLoad(async () => {
-  classes.value = await fetchEntryClasses();
-  await refresh();
-});
-
-onMounted(() => {
-  // Small data: any change refetches the view rather than patching it.
-  liveSource = openLiveStream(
-    {
-      'stage-run': refresh,
-      'stage-run-deleted': refresh,
-      'stage-run-split': refresh,
-      dns: refresh,
-      stage: refresh,
-    },
-    refresh,
-  );
-});
-
-onUnmounted(() => closeLiveStream(liveSource));
+const load = useLoad(refresh);
+// Small data: any change refetches the view rather than patching it.
+useLiveStream(onResultChange(refresh), refresh);
 
 const go = (stageId?: string) =>
   router.push({ path: `/public/${stageId ?? ''}`, query: route.query });

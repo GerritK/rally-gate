@@ -24,6 +24,10 @@ import {
   type Placing,
   type OverallPlacing,
 } from '../api/classification';
+import { onResultChange, useLiveStream } from '../api/live';
+import { serverNow } from '../api/time';
+import { isQueued } from '../countdown';
+import { latestOnly } from '../latest-only';
 import { fetchDns, fetchStageRuns, type StageRun } from '../api/stage-runs';
 import { fetchStages, type Stage } from '../api/stages';
 import { fetchEntries, type Entry } from '../api/entries';
@@ -133,9 +137,11 @@ const stageRows = computed(() =>
 
 function stageRow(
   stage: Stage,
-  run: StageRun | undefined,
+  attempt: StageRun | undefined,
   oneOfSeveral = false,
 ) {
+  // A timetable car has its run from activation on; until its slot it waits.
+  const run = isQueued(attempt, serverNow.value) ? undefined : attempt;
   const placing = stageRanks.value
     .get(stage.id)
     ?.find((e) => e.entryId === props.entryId);
@@ -170,7 +176,7 @@ function stageRow(
   const notional = standing.value?.stageTimes.find(
     (t) => t.stageId === stage.id && t.notional,
   );
-  return { key: run?.id ?? stage.id, stage, run, rank, state, notional };
+  return { key: attempt?.id ?? stage.id, stage, run, rank, state, notional };
 }
 
 /** In stage order, the whole rally's last: the order their tiers count in. */
@@ -296,45 +302,53 @@ const comparison = computed(() => {
   }));
 });
 
-async function refresh() {
-  [
-    entries.value,
-    classes.value,
-    stages.value,
-    runs.value,
-    overall.value,
-    penalties.value,
-    penaltyTypes.value,
-    changes.value,
-    dnsStageIds.value,
-  ] = await Promise.all([
-    fetchEntries(),
-    fetchEntryClasses(),
-    fetchStages(),
-    fetchStageRuns(),
-    fetchOverallClassification(),
-    fetchPenalties(props.entryId),
-    fetchPenaltyTypes(),
-    fetchChanges(props.entryId),
-    fetchDns().then((rows) =>
-      rows
-        .filter((row) => row.entryId === props.entryId)
-        .map((row) => row.stageId),
-    ),
-  ]);
-  const started = stages.value.filter(
-    (s) => s.status !== StageStatus.NOT_STARTED,
-  );
-  stageRanks.value = new Map(
-    await Promise.all(
-      started.map(
-        async (s) => [s.id, await fetchStageClassification(s.id)] as const,
+const refresh = latestOnly(
+  async () => {
+    const plan = fetchStages();
+    return Promise.all([
+      fetchEntries(),
+      fetchEntryClasses(),
+      plan,
+      fetchStageRuns(),
+      fetchOverallClassification(),
+      fetchPenalties(props.entryId),
+      fetchPenaltyTypes(),
+      fetchChanges(props.entryId),
+      fetchDns().then((rows) =>
+        rows
+          .filter((row) => row.entryId === props.entryId)
+          .map((row) => row.stageId),
       ),
-    ),
-  );
-}
+      plan.then(async (all) => {
+        const started = all.filter((s) => s.status !== StageStatus.NOT_STARTED);
+        return new Map(
+          await Promise.all(
+            started.map(
+              async (s) =>
+                [s.id, await fetchStageClassification(s.id)] as const,
+            ),
+          ),
+        );
+      }),
+    ]);
+  },
+  (loaded) =>
+    ([
+      entries.value,
+      classes.value,
+      stages.value,
+      runs.value,
+      overall.value,
+      penalties.value,
+      penaltyTypes.value,
+      changes.value,
+      dnsStageIds.value,
+      stageRanks.value,
+    ] = loaded),
+);
 
 const load = useLoad(refresh);
+useLiveStream(onResultChange(refresh), refresh);
 </script>
 
 <template>

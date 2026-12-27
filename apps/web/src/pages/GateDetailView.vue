@@ -3,7 +3,7 @@ import RowLink from '../components/RowLink.vue';
 import { useLoad } from '../load';
 import LoadError from '../components/LoadError.vue';
 import { can } from '../api/auth';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { formatClockTime, formatRelativeTime } from '@rally-gate/ui';
 import { fetchRecentEvents, type DetectionEventRecord } from '../api/events';
 import {
@@ -16,7 +16,8 @@ import {
   upsertGate,
   type Gate,
 } from '../api/gates';
-import { closeLiveStream, openLiveStream, upsert } from '../api/live';
+import { upsert, useLiveStream } from '../api/live';
+import { latestOnly } from '../latest-only';
 import { fetchStages, type Stage } from '../api/stages';
 import { fetchEntries, type Entry } from '../api/entries';
 import { serverNow } from '../api/time';
@@ -81,8 +82,6 @@ const stages = ref<Stage[]>([]);
 const entries = ref<Entry[]>([]);
 const detections = ref<DetectionEventRecord[]>([]);
 
-let liveSource: EventSource | undefined;
-
 const online = computed(
   () => !!gate.value && isOnline(gate.value, serverNow.value),
 );
@@ -122,49 +121,42 @@ function upsertDetection(event: DetectionEventRecord) {
   detections.value.splice(DETECTION_LIMIT);
 }
 
-async function refreshDetections() {
-  detections.value = await fetchRecentEvents(props.gateId);
-}
+const refreshDetections = latestOnly(
+  () => fetchRecentEvents(props.gateId),
+  (events) => (detections.value = events),
+);
 
-async function loadGate() {
-  [
-    gate.value,
-    assignments.value,
-    stages.value,
-    entries.value,
-    detections.value,
-  ] = await Promise.all([
-    fetchGate(props.gateId),
-    fetchGateAssignments(),
-    fetchStages(),
-    fetchEntries(),
-    fetchRecentEvents(props.gateId),
-  ]);
-}
+const loadGate = latestOnly(
+  () =>
+    Promise.all([
+      fetchGate(props.gateId),
+      fetchGateAssignments(),
+      fetchStages(),
+      fetchEntries(),
+      refreshDetections(),
+    ]),
+  (loaded) =>
+    ([gate.value, assignments.value, stages.value, entries.value] = loaded),
+);
 
 const load = useLoad(loadGate);
 watch(() => props.gateId, load.reload);
 
-onMounted(() => {
-  liveSource = openLiveStream(
-    {
-      gate: (updated) => {
-        if (updated.id === props.gateId) gate.value = updated;
-      },
-      detection: upsertDetection,
-      // A retry or a marshal's assignment changes a stored detection, which
-      // the stream announces only as these lists changing.
-      'pending-detections': refreshDetections,
-      'awaiting-detections': refreshDetections,
+useLiveStream(
+  {
+    gate: (updated) => {
+      if (updated.id === props.gateId) gate.value = updated;
     },
-    // A reconnect may have missed detections.
-    refreshDetections,
-  );
-});
-
-onUnmounted(() => {
-  if (liveSource) closeLiveStream(liveSource);
-});
+    detection: upsertDetection,
+    // A retry or a marshal's assignment changes a stored detection, which
+    // the stream announces only as these lists changing.
+    'pending-detections': refreshDetections,
+    'awaiting-detections': refreshDetections,
+    entry: loadGate,
+    stage: loadGate,
+  },
+  loadGate,
+);
 </script>
 
 <template>
