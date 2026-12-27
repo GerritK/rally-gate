@@ -77,7 +77,7 @@
   "fields": {
     "GATE_ID": {
       "label": "Gate ID",
-      "message": "Use letters, digits, underscore and hyphen only (max 64).",
+      "message": "Use capital letters A–Z, digits and underscore only (max 32).",
       "hint": "Identity on the server — changing it makes the old one a separate gate."
     },
     "MQTT_HOST": {
