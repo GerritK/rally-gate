@@ -23,6 +23,20 @@ struct InFlight {
 
 static esp_mqtt_client_handle_t client = nullptr;
 static esp_mqtt_client_config_t mqttCfg = {};
+// ESP-IDF 5 (XIAO ESP32-C5) nests the config that 4.4 (ESP32-S3) keeps flat.
+#if ESP_IDF_VERSION_MAJOR >= 5
+static auto &cfgUri = mqttCfg.broker.address.uri;
+static auto &cfgClientId = mqttCfg.credentials.client_id;
+static auto &cfgUsername = mqttCfg.credentials.username;
+static auto &cfgPassword = mqttCfg.credentials.authentication.password;
+static auto &cfgKeepalive = mqttCfg.session.keepalive;
+#else
+static auto &cfgUri = mqttCfg.uri;
+static auto &cfgClientId = mqttCfg.client_id;
+static auto &cfgUsername = mqttCfg.username;
+static auto &cfgPassword = mqttCfg.password;
+static auto &cfgKeepalive = mqttCfg.keepalive;
+#endif
 static char password[86];
 static volatile bool sendKey = false;
 static volatile int refusedCode = 0;  // CONNACK code of the last refused login
@@ -44,7 +58,7 @@ static void onMqttEvent(void *, esp_event_base_t, int32_t id, void *data) {
   if (id == MQTT_EVENT_BEFORE_CONNECT) {
     // A token is valid for a minute and only once: a fresh one every attempt.
     gate::gatePassword(gateKey, settings.gateId.c_str(), wallUs() / 1000 + 60000, sendKey, password);
-    mqttCfg.password = password;
+    cfgPassword = password;
     esp_mqtt_set_config(event->client, &mqttCfg);
   }
   if (id == MQTT_EVENT_ERROR && event->error_handle->error_type == MQTT_ERROR_TYPE_CONNECTION_REFUSED) {
@@ -219,13 +233,13 @@ void uplinkTick(IPAddress server) {
   if (server == IPAddress() || !clockSet()) return;
   String uri = "mqtt://" + server.toString() + ":" + MQTT_PORT;
   if (!client) {
-    mqttCfg.uri = uri.c_str();
-    mqttCfg.client_id = settings.gateId.c_str();
-    mqttCfg.username = settings.gateId.c_str();
-    mqttCfg.keepalive = 15;
+    cfgUri = uri.c_str();
+    cfgClientId = settings.gateId.c_str();
+    cfgUsername = settings.gateId.c_str();
+    cfgKeepalive = 15;
     client = esp_mqtt_client_init(&mqttCfg);
     // Kept for the per-attempt password, without re-parsing the URI each time.
-    mqttCfg.uri = nullptr;
+    cfgUri = nullptr;
     esp_mqtt_client_register_event(client, MQTT_EVENT_ANY, onMqttEvent, nullptr);
     esp_mqtt_client_start(client);
     currentUri = uri;

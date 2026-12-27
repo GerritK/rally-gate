@@ -15,7 +15,8 @@
 #include "buzzer_signals.h"
 #include "gate.h"
 
-// XIAO ESP32-S3. SPI is the board's default SCK/MISO/MOSI (D8/D9/D10).
+// XIAO ESP32-S3 and -C5: same Dx pads, other GPIOs behind them. SPI is the
+// board's default SCK/MISO/MOSI (D8/D9/D10).
 static const int PIN_PN532_SS = D3;
 static const int PIN_BUZZER = D1;
 static const int PIN_LED = D2;
@@ -165,7 +166,9 @@ void powerOff() {
   // reader again.
   digitalWrite(PIN_PN532_SS, HIGH);
   gpio_hold_en((gpio_num_t)PIN_PN532_SS);
+#if !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP  // the C5's gpio_hold_en covers deep sleep
   gpio_deep_sleep_hold_en();
+#endif
   esp_deep_sleep_start();
 }
 
@@ -204,7 +207,12 @@ static mdns_search_once_t *mdnsSearch = nullptr;
 
 static void mdnsTick() {
   mdns_result_t *results = nullptr;
-  if (!mdns_query_async_get_results(mdnsSearch, 0, &results)) return;
+#if ESP_IDF_VERSION_MAJOR >= 5
+  bool done = mdns_query_async_get_results(mdnsSearch, 0, &results, nullptr);
+#else
+  bool done = mdns_query_async_get_results(mdnsSearch, 0, &results);
+#endif
+  if (!done) return;
   IPAddress found;
   for (mdns_result_t *r = results; r; r = r->next)
     for (mdns_ip_addr_t *a = r->addr; a && found == IPAddress(); a = a->next)

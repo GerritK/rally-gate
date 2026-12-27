@@ -131,7 +131,7 @@ server, the sensor, or the clock.
 
 ## The ESP32 NFC gate
 
-A small board (Seeed XIAO ESP32-S3 with a PN532 reader) that reads NFC
+A small board (Seeed XIAO ESP32-S3 or ESP32-C5 with a PN532 reader) that reads NFC
 stickers, for example one on each driver's transmitter. No installer: plug it
 in by USB-C and flash it from Chrome or Edge at
 [gerritk.github.io/rally-gate](https://gerritk.github.io/rally-gate/). It then

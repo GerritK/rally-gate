@@ -50,7 +50,13 @@ jobs:
 
   # The ESP32 gate firmware is outside the npm workspaces, so nothing above
   # builds it. The native tests are its only check off real hardware.
+  # One runner per board: the two platforms share package folders and would
+  # reinstall each other's Arduino core.
   firmware:
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [xiao_esp32s3, xiao_esp32c5]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -67,7 +73,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: platformio-${{ hashFiles('firmware/esp32-gate/platformio.ini') }}
+          key: platformio-${{ matrix.env }}-${{ hashFiles('firmware/esp32-gate/platformio.ini') }}
 
       - run: pip install platformio
 
@@ -75,7 +81,7 @@ jobs:
         run: pio test -e native
 
       - name: Build
-        run: pio run -e xiao_esp32s3
+        run: pio run -e ${{ matrix.env }}
 
   # The headless stack is the one path neither the tests nor a local dev loop
   # can exercise. TypeORM connects before it validates entity metadata, so a

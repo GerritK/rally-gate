@@ -8,7 +8,8 @@ detections reach rally-server and time a car like any gate's.
 
 ```bash
 cd firmware/esp32-gate
-pio run -t upload        # build + flash over USB
+pio run -t upload        # build + flash over USB (XIAO ESP32-S3)
+pio run -e xiao_esp32c5 -t upload   # the same for the XIAO ESP32-C5
 pio device monitor       # serial log
 pio test -e native       # gate_core tests, needs a host gcc (CI has one)
 ```
@@ -31,6 +32,7 @@ check-in uses the time.
 | Part | Choice | Why |
 |---|---|---|
 | Board | Seeed XIAO ESP32-S3 | U.FL antenna (range at the roadside is what decides whether a gate is online at all), two cores (Wi-Fi on one, a beam interrupt on the other, so the same board serves timing later), native USB (browser flashing without a serial driver), LiPo charger on board |
+| Board, alternative | Seeed XIAO ESP32-C5 | same pads, U.FL antenna, native USB, LiPo charger and 8 MB flash, plus 5 GHz Wi-Fi. One core, so the S3 stays the pick for a beam later. **Builds, but not yet run on hardware** |
 | Reader | PN532 V3 module, **SPI** | I²C on the ESP32 has known trouble with the PN532's clock stretching. Preferred over the RC522: more tag types, steadier. IRQ is not needed: the firmware polls with a 50ms timeout |
 | Tags | NTAG213/215 stickers; on-metal NTAG where it sits on a battery or metal | |
 | Feedback | active 3.3V buzzer + LED | the driver has to know the tap counted |
@@ -39,15 +41,20 @@ Not chosen: ESP32-C3 SuperMini (antenna notoriously weak), classic
 ESP32-WROOM DevKit (PCB antenna, USB-serial bridge, older generation; fine on
 a desk).
 
-The board has 8 MB flash (`esptool.py flash_id`), and the partition table
-uses all of it.
+Both boards have 8 MB flash (measured on the S3 with `esptool.py flash_id`,
+Seeed's figure for the C5), and the partition table uses all of it.
+
+The C5 needs Arduino core 3.x (ESP-IDF 5.5), which only the pioarduino
+platform ships; the S3 stays on the official platform's 2.x, the one it was
+tested with. The few API differences are `#if`s in `main.cpp` and
+`uplink.cpp`.
 
 **The antenna must be plugged in**, since without it the board has next to
 no range. In the case, keep it away from the battery and metal.
 
 ### Wiring
 
-| PN532 (DIP switches to SPI) | XIAO ESP32-S3 |
+| PN532 (DIP switches to SPI) | XIAO ESP32-S3 / -C5 |
 |---|---|
 | SCK | D8 |
 | MISO | D9 |
@@ -196,7 +203,7 @@ off for a gate that runs long without network and reboots.
 
 | | |
 |---|---|
-| firmware image (Wi-Fi, MQTT, mDNS, web server, PN532, plain status page) | 1.0 MB measured; OTA not in it yet |
+| firmware image (Wi-Fi, MQTT, mDNS, web server, PN532, plain status page) | 1.0 MB measured on the S3, 1.5 MB on the C5; OTA not in it yet |
 | two OTA app partitions, 3 MB each, **status page gzipped inside the image** | 6 MB |
 | NVS (Wi-Fi credentials) + LittleFS (detection buffer, ~200 B per detection) | rest |
 
@@ -211,24 +218,26 @@ OTA isn't built yet; until then a gate is updated over USB-C (later:
 ## Installing
 
 Every release carries one merged image per supported board
-(`rally-gate-<version>-esp32-xiao-s3.bin`, offset 0), and its job publishes
-`firmware/esp32-gate/install` to GitHub Pages with that image: Chrome or Edge,
+(`rally-gate-<version>-esp32-xiao-s3.bin` and `-xiao-c5.bin`, offset 0), and
+its job publishes `firmware/esp32-gate/install` to GitHub Pages with those
+images: Chrome or Edge,
 USB-C, Install, nothing else on the laptop. It lives on Pages, not on the
 release, because Web Serial needs HTTPS and release assets can't be fetched
 cross-origin. Pre-releases get the image but don't replace the page.
 
 The merged image overwrites NVS (0x9000–0xe000) with 0xFF: `merge_bin`
 pads the gaps, so esptool with it erases the gate's key, Wi-Fi and settings.
-The `pages` job therefore cuts it into its four parts and the manifest writes
+The `pages` job therefore cuts each into its four parts and the manifest writes
 each at its offset, leaving NVS alone; only the flasher's "erase" box wipes
 it. Erase on a first install only.
 
 Variants are per board only, never per feature: one firmware carries NFC and
 beam, the reader is detected and the beam switched on at runtime, as `ADAPTER`
-on a Pi. A per-feature builder would save no flash worth having (1.0 MB of a
-3 MB slot) and turn every gate into a question of which build it runs. A
-second board with another chip is a second `builds` entry in the manifest the
-`pages` job writes; one with the same chip needs its own manifest and button.
+on a Pi. A per-feature builder would save no flash worth having (at most 1.5 MB
+of a 3 MB slot) and turn every gate into a question of which build it runs. Each
+chip is one `builds` entry in the manifest the `pages` job writes, and the
+installer picks it by the chip it finds; a second board with the same chip
+needs its own manifest and button.
 
 ## Light barrier later
 

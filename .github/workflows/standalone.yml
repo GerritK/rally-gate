@@ -70,6 +70,11 @@ jobs:
   # table, boot_app0, app) so esptool writes one file. It overwrites NVS with
   # 0xFF, so the browser flasher gets it in parts (pages job).
   firmware:
+    strategy:
+      matrix:
+        include:
+          - { env: xiao_esp32s3, chip: esp32s3, name: xiao-s3, bootloader: '0x0' }
+          - { env: xiao_esp32c5, chip: esp32c5, name: xiao-c5, bootloader: '0x2000' }
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -81,19 +86,19 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - run: pip install platformio
-      - run: pio run -e xiao_esp32s3
+      - run: pip install platformio esptool
+      - run: pio run -e ${{ matrix.env }}
       - run: |
-          b=.pio/build/xiao_esp32s3
+          b=.pio/build/${{ matrix.env }}
           mkdir -p "$GITHUB_WORKSPACE/dist-firmware"
-          python ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 merge_bin \
-            -o "$GITHUB_WORKSPACE/dist-firmware/rally-gate-$(git describe --tags --always | sed "s/^v//")-esp32-xiao-s3.bin" \
-            0x0 $b/bootloader.bin 0x8000 $b/partitions.bin \
+          esptool --chip ${{ matrix.chip }} merge-bin \
+            -o "$GITHUB_WORKSPACE/dist-firmware/rally-gate-$(git describe --tags --always | sed "s/^v//")-esp32-${{ matrix.name }}.bin" \
+            ${{ matrix.bootloader }} $b/bootloader.bin 0x8000 $b/partitions.bin \
             0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin \
             0x10000 $b/firmware.bin
       - uses: actions/upload-artifact@v7
         with:
-          name: firmware
+          name: firmware-${{ matrix.name }}
           path: dist-firmware/*.bin
           if-no-files-found: error
 
@@ -138,7 +143,7 @@ jobs:
             --title "$GITHUB_REF_NAME" --notes-file notes.md "${flags[@]}"
 
   # The browser flasher (firmware/esp32-gate/install) with the latest release's
-  # image. GitHub Pages, because Web Serial needs HTTPS and release assets
+  # images. GitHub Pages, because Web Serial needs HTTPS and release assets
   # can't be fetched cross-origin.
   pages:
     needs: release
@@ -154,35 +159,36 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7
         with:
-          name: firmware
+          pattern: firmware-*
+          merge-multiple: true
           path: site
       - run: |
           cp firmware/esp32-gate/install/index.html site/
           cp -r firmware/esp32-gate/web/fonts site/
-          # The merged image in parts, leaving out NVS (0x9000-0xe000): the
-          # gate's key and settings live there (docs/auth.md "Gates").
-          bin=$(ls site/*-esp32-xiao-s3.bin)
-          python3 - "$bin" <<'PY'
-          import sys
-          d = open(sys.argv[1], 'rb').read()
-          for name, start, end in (('bootloader', 0, 0x8000), ('partitions', 0x8000, 0x9000),
-                                   ('boot_app0', 0xE000, 0x10000), ('app', 0x10000, len(d))):
-              open(f'site/{name}.bin', 'wb').write(d[start:end])
+          # The merged images in parts, leaving out NVS (0x9000-0xe000): the
+          # gate's key and settings live there (docs/auth.md "Gates"). The
+          # installer picks the build by the chip it finds.
+          python3 - <<'PY'
+          import glob, json, os
+          builds = []
+          for chip, board, boot in (('ESP32-S3', 'xiao-s3', 0), ('ESP32-C5', 'xiao-c5', 0x2000)):
+              [image] = glob.glob(f'site/*-esp32-{board}.bin')
+              d = open(image, 'rb').read()
+              os.remove(image)
+              parts = []
+              for name, start, end in (('bootloader', boot, 0x8000), ('partitions', 0x8000, 0x9000),
+                                       ('boot_app0', 0xE000, 0x10000), ('app', 0x10000, len(d))):
+                  path = f'{board}-{name}.bin'
+                  open(f'site/{path}', 'wb').write(d[start:end])
+                  parts.append({'path': path, 'offset': start})
+              builds.append({'chipFamily': chip, 'parts': parts})
+          json.dump({
+              'name': 'Rally Gate ESP32 gate',
+              'version': os.environ['GITHUB_REF_NAME'],
+              'new_install_prompt_erase': True,
+              'builds': builds,
+          }, open('site/manifest.json', 'w'), indent=2)
           PY
-          rm "$bin"
-          cat > site/manifest.json <<JSON
-          {
-            "name": "Rally Gate ESP32 gate",
-            "version": "$GITHUB_REF_NAME",
-            "new_install_prompt_erase": true,
-            "builds": [{ "chipFamily": "ESP32-S3", "parts": [
-              { "path": "bootloader.bin", "offset": 0 },
-              { "path": "partitions.bin", "offset": 32768 },
-              { "path": "boot_app0.bin", "offset": 57344 },
-              { "path": "app.bin", "offset": 65536 }
-            ] }]
-          }
-          JSON
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
