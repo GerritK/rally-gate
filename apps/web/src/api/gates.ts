@@ -2,6 +2,7 @@ import type {
   GateBoard,
   GatePairingState,
   GatePowerOffResult,
+  GateUpdates,
 } from '@rally-gate/shared';
 import {
   API_BASE,
@@ -18,6 +19,8 @@ export interface Gate {
   capabilities?: string;
   version?: string;
   board?: GateBoard;
+  /** From a Pi: what its installer has set up. */
+  systemLevel?: number | null;
   /** Where its MQTT connection comes from, i.e. where gate-config listens. */
   address?: string;
   /**
@@ -74,4 +77,18 @@ export function rejectWaitingGate(gateId: string): Promise<void> {
 /** A link, not a fetch: the server answers with a redirect to the gate's page and a pass (`docs/auth.md` "gate-config"). */
 export function gateConfigureUrl(gateId: string): string {
   return `${API_BASE}/gates/${encodeURIComponent(gateId)}/configure`;
+}
+
+export function fetchGateUpdates(): Promise<GateUpdates> {
+  return apiFetch('/gate-updates');
+}
+
+/** Every gate that can take this server's version; 409 while a stage is active. */
+export function startGateUpdates(): Promise<GateUpdates> {
+  return postRequest('/gate-updates');
+}
+
+/** A download link: the update for "Update from file" on the gate's own page. */
+export function gateUpdateFileUrl(gateId: string): string {
+  return `${API_BASE}/gate-updates/${encodeURIComponent(gateId)}/file`;
 }

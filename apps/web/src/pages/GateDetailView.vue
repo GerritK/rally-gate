@@ -3,6 +3,7 @@ import RowLink from '../components/RowLink.vue';
 import { useLoad } from '../load';
 import LoadError from '../components/LoadError.vue';
 import { can } from '../api/auth';
+import { gateUpdateVerdict, type GateUpdates } from '@rally-gate/shared';
 import { computed, ref, watch } from 'vue';
 import { formatClockTime, formatRelativeTime } from '@rally-gate/ui';
 import { fetchRecentEvents, type DetectionEventRecord } from '../api/events';
@@ -12,7 +13,9 @@ import {
 } from '../api/gate-assignments';
 import {
   fetchGate,
+  fetchGateUpdates,
   gateConfigureUrl,
+  gateUpdateFileUrl,
   upsertGate,
   type Gate,
 } from '../api/gates';
@@ -25,6 +28,7 @@ import FormDialog from '../components/FormDialog.vue';
 import GateClockChips from '../components/GateClockChips.vue';
 import GateOnlineChip from '../components/GateOnlineChip.vue';
 import GateSimulatedChip from '../components/GateSimulatedChip.vue';
+import GateUpdateStatus from '../components/GateUpdateStatus.vue';
 import GateVersion from '../components/GateVersion.vue';
 import StatusChip from '../components/StatusChip.vue';
 import {
@@ -84,6 +88,16 @@ const detections = ref<DetectionEventRecord[]>([]);
 
 const online = computed(
   () => !!gate.value && isOnline(gate.value, serverNow.value),
+);
+
+const updates = ref<GateUpdates | null>(null);
+/** Offline too: the file is for a gate that can't reach this server. */
+const updateFile = computed(
+  () =>
+    can('setup') &&
+    !!gate.value &&
+    !!updates.value?.offer &&
+    gateUpdateVerdict(gate.value, updates.value.offer) === 'update',
 );
 
 /** Status comes from the stage: an assignment is active exactly while its
@@ -147,6 +161,7 @@ useLiveStream(
     gate: (updated) => {
       if (updated.id === props.gateId) gate.value = updated;
     },
+    'gate-updates': (state) => (updates.value = state),
     detection: upsertDetection,
     // A retry or a marshal's assignment changes a stored detection, which
     // the stream announces only as these lists changing.
@@ -155,7 +170,11 @@ useLiveStream(
     entry: loadGate,
     stage: loadGate,
   },
-  loadGate,
+  () =>
+    Promise.all([
+      loadGate(),
+      fetchGateUpdates().then((state) => (updates.value = state)),
+    ]),
 );
 </script>
 
@@ -243,7 +262,21 @@ useLiveStream(
             </dd>
 
             <dt>{{ $t('gate.version') }}</dt>
-            <dd><GateVersion :gate="gate" /></dd>
+            <dd>
+              <GateVersion :gate="gate" />
+              <v-btn
+                v-if="updateFile"
+                v-tooltip:top="$t('gateDetail.updateFileHint')"
+                :href="gateUpdateFileUrl(gate.id)"
+                size="small"
+                variant="text"
+                prepend-icon="mdi-download"
+                class="ml-2"
+              >
+                {{ $t('gateDetail.updateFile') }}
+              </v-btn>
+              <GateUpdateStatus :gate="gate" :updates="updates" />
+            </dd>
 
             <dt>{{ $t('gate.board') }}</dt>
             <dd>{{ gate.board ?? '-' }}</dd>

@@ -50,7 +50,8 @@ It asks:
 - **Is a DS3231 clock module fitted?**
 
 Nothing about your rally is asked, and nothing has to be changed per event.
-Running the same command again later updates the gate and keeps its settings.
+Later versions come [from the dashboard](#updating-the-gates). Running the same
+command again also works and keeps the gate's settings.
 
 ## The gate's settings page
 
@@ -132,6 +133,39 @@ server, the sensor, or the clock.
 - **Switch gates off properly** at the end: **Hardware → Shut down all
   gates**, then unplug. Pulling the plug on a running Pi can damage its SD
   card.
+
+## Updating the gates
+
+A new version of Rally Gate brings the software for its gates along, so this
+works at the track without internet. Update the laptop first, then switch the
+gates on.
+
+1. On the dashboard: **Hardware → Update 4 gates**. The button is there when an
+   online gate runs an older version than the server. No stage may be active.
+2. The gates update one after another, about a minute each. The row says what is
+   happening. Leave them switched on.
+3. **Updated to …** in the row: done. If one fails, the rest stay as they are.
+   The row says why; press the button again once that is sorted out.
+
+A gate on which the new version doesn't run goes back to its old one by itself.
+That also holds if the power goes in the middle: switch it on again and give it
+a few minutes.
+
+Under a gate without an update the row says why:
+
+- **Newer than this server**: it was at a club with a newer version. Update the
+  server.
+- **Needs the installer once, with internet**: run the command shown there on the
+  gate, as when installing it.
+- **Development build** or **no update for its board**: this server can't update
+  it.
+
+**A gate that can't reach the server:** open it under **Hardware** and download
+its **Update file** to a phone. Join the gate's emergency Wi-Fi, and on its
+settings page choose **Update from file** under **Status**. Keep the phone on that
+Wi-Fi: the page reloads when the new version runs, and that tells the gate it
+can still be reached. If it doesn't reload, open it again within 3 minutes, or
+the gate goes back to its old version.
 
 ## The ESP32 NFC gate
 

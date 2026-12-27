@@ -16,6 +16,8 @@ import {
   NTP_OFFSET_WARN_THRESHOLD_MS,
 } from '@rally-gate/shared';
 
+import UpdateFromFile from './UpdateFromFile.vue';
+
 import type {
   CommandResult,
   DecoderStatus,
@@ -561,10 +563,11 @@ onUnmounted(() => {
               status?.log.output || t('gateConfig.unavailable')
             }}</pre>
           </v-card-text>
-          <v-card-actions v-if="!locked">
+          <v-card-actions v-if="!locked" class="flex-wrap">
             <v-btn variant="text" prepend-icon="mdi-power" @click="powerOff">
               {{ t('gateConfig.shutDown') }}
             </v-btn>
+            <UpdateFromFile :version="status?.version" />
           </v-card-actions>
         </v-card>
 

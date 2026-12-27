@@ -1,0 +1,147 @@
+#!/bin/bash
+# Installs the update gate-config has stored, as root (docs/updates.md "On a Pi"):
+# copies it to where only root can write, verifies it there, switches `current`,
+# and goes back by itself if the new version doesn't work.
+#
+#   rally-gate-update         started by gate-config, through the one sudoers line
+#   rally-gate-update check   at every start of the Pi: finishes or undoes an
+#                             update that a power cut interrupted
+#
+# Nothing here comes from a setting: the uploaded file is the only input, and
+# the version that runs now decides, with its own keys, whether to believe it.
+set -euo pipefail
+
+ROOT=/opt/rally-gate
+CURRENT=$ROOT/current
+# Root's alone. While `pending` exists, the switch to a new version isn't
+# proven: the old version, the new one, and whether the gate was logged in.
+WORK=$ROOT/update
+PENDING=$WORK/pending
+UPLOAD=/etc/rally-gate/update.bin
+# The agent's: its last login, and whether it still holds.
+AGENT_RUN=/run/rally-gate-agent
+SERVER_REACHED=$AGENT_RUN/server-reached
+SERVER_CONNECTED=$AGENT_RUN/server-connected
+PAGE_OPENED=/etc/rally-gate/page-opened
+# A gate package is a few MB; more than this is no gate package.
+MAX_BYTES=67108864
+
+switch_to() {
+  ln -sfn "$1" "$CURRENT.new"
+  mv -T "$CURRENT.new" "$CURRENT"
+  sync
+}
+
+# Never chrony: a restart re-arms makestep.
+restart_services() { systemctl restart rally-gate-agent rally-gate-config; }
+
+# Units, sudoers and commands belong to the version that runs.
+start_current() {
+  bash "$(readlink "$CURRENT")/deploy/setup-gate-pi.sh" && restart_services
+}
+
+config_answers() {
+  [[ "$(curl -fs --max-time 5 http://127.0.0.1:57439/api/status)" == *"\"version\":\"v$1\""* ]]
+}
+
+# Written by gate-config, so only a hint, and read as its owner: a link there
+# must not lead root to a file.
+page_opened() {
+  [ -e "$PAGE_OPENED" ] && [ "$(runuser -u rally-gate -- timeout 5 head -c 64 "$PAGE_OPENED")" = "v$1" ]
+}
+
+# The gate has to do what it could do before: log in again, or without a server
+# show its page to somebody. Counted, not timed: the clock may be set meanwhile.
+proven() {
+  local version=$1 logged_in=$2 i
+  for ((i = 1; i <= 60; i++)); do
+    sleep 3
+    config_answers "$version" || continue
+    # Gone whenever the agent stops, so it is the new agent's own login.
+    [ ! -e "$SERVER_REACHED" ] || return 0
+    if [ "$logged_in" = no ] && page_opened "$version"; then return 0; fi
+  done
+  return 1
+}
+
+finish() {
+  local from to logged_in dir
+  { read -r from; read -r to; read -r logged_in || logged_in=yes; } <"$PENDING"
+  if [ "$(readlink "$CURRENT")" = "$to" ]; then
+    if start_current && proven "${to##*/}" "$logged_in"; then
+      rm -f "$PENDING"
+      rm -rf "$WORK"
+      for dir in "$ROOT"/versions/*; do
+        [ "$dir" = "$from" ] || [ "$dir" = "$to" ] || rm -rf "$dir"
+      done
+      echo "running ${to##*/}"
+      return
+    fi
+    echo "${to##*/} doesn't work here, going back to ${from##*/}" >&2
+    switch_to "$from"
+  fi
+  if ! start_current; then
+    restart_services || true
+    echo "could not set up ${from##*/} again, retried at the next start" >&2
+    return 1
+  fi
+  rm -f "$PENDING"
+  rm -rf "$WORK" "$to"
+  echo "running ${from##*/}"
+}
+
+install_update() {
+  local version from to logged_in=yes
+  # No agent, no telling: then the login is required.
+  if [ -d "$AGENT_RUN" ] && [ ! -e "$SERVER_CONNECTED" ]; then logged_in=no; fi
+  [ -e "$UPLOAD" ] || { echo "no update stored" >&2; return 1; }
+  # Nothing is switched yet: whatever goes wrong, only the leftovers go.
+  trap 'rm -rf "$WORK" "$UPLOAD" "$ROOT"/versions/*.new' EXIT
+  rm -rf "$WORK"
+  mkdir -p "$WORK"
+  # Read as its owner: a link there must not lead root to a file, and
+  # something endless must not fill the card.
+  runuser -u rally-gate -- timeout 60 head -c "$MAX_BYTES" "$UPLOAD" >"$WORK/update.bin"
+  version="$(node "$CURRENT/apps/gate/dist/update/verify-cli.js" "$WORK/update.bin" "$WORK/package.tar.gz")"
+  from="$(readlink "$CURRENT")"
+  to="$ROOT/versions/$version"
+  rm -rf "$to" "$to.new"
+  mkdir -p "$to.new"
+  # --no-same-owner: root's tar would give the files to the uid that packed them.
+  tar -xzf "$WORK/package.tar.gz" -C "$to.new" --strip-components=1 --no-same-owner
+  mv "$to.new" "$to"
+  rm -f "$WORK/update.bin" "$WORK/package.tar.gz"
+  # After a power cut this copy goes on, not the new version's, which is what
+  # is on trial.
+  cp "$0" "$WORK/updater"
+  # gate-config writes it only while `pending` exists: none from an earlier update.
+  rm -f "$PAGE_OPENED"
+  printf '%s\n' "$from" "$to" "$logged_in" >"$PENDING.new"
+  sync
+  mv "$PENDING.new" "$PENDING"
+  sync
+  trap - EXIT
+  rm -f "$UPLOAD"
+  switch_to "$to"
+  finish
+}
+
+main() {
+  if [ -e "$PENDING" ] && [ "$0" != "$WORK/updater" ]; then
+    exec bash "$WORK/updater" "$@"
+  fi
+  exec 9>/run/rally-gate-update.lock
+  flock 9
+  umask 022
+  [ ! -e "$PENDING" ] || finish
+  if [ "${1:-}" = check ]; then
+    # Not started before the power went: whoever sent it sends it again.
+    rm -rf "$WORK" "$UPLOAD" "$ROOT"/versions/*.new
+  else
+    install_update
+  fi
+}
+
+# Read to its end before it runs: setup-gate-pi.sh replaces this file.
+main "$@"
+exit

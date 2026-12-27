@@ -235,8 +235,10 @@ for both):
   use: a sniffed cookie is as good as a sniffed link, and the operating rule
   covers both.
 - The server signs its own pass for "Shut down all gates" the same way
-  (`POST /api/power-off?t=`), so the "No server → gate commands" rule
-  (`architecture.md`) is untouched.
+  (`POST /api/power-off?t=`) and for a gate update (`POST /api/update?t=`), so
+  the "No server → gate commands" rule (`architecture.md`) is untouched. A pass
+  lets a file in, not run: that takes the release job's signature, which the
+  gate checks as root (`gate-config-ui.md` "Updates").
 - **Open without a pass:** the gate's own hotspot (a Pi tells by the address
   the request came in on, `10.42.0.1`; the ESP32 by its AP address) and
   loopback (SSH, and the Vite proxy in the dev loop). These get a session

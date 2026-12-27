@@ -106,6 +106,15 @@ describe('GatesService.recordHeartbeat', () => {
     },
   );
 
+  it('records the system level, and keeps it over a senseless one', async () => {
+    const { service } = makeService({ existingGate: { id: 'GATE1' } });
+    await service.recordHeartbeat('GATE1', { systemLevel: 2 });
+    const gate = await service.recordHeartbeat('GATE1', {
+      systemLevel: 'x',
+    } as never);
+    expect(gate).toMatchObject({ systemLevel: 2 });
+  });
+
   it('records chrony state, and clears it when a heartbeat stops carrying it', async () => {
     const { service } = makeService({ existingGate: { id: 'GATE1' } });
 

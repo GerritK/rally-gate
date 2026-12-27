@@ -69,6 +69,7 @@ rally-gate ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
 rally-gate ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
 rally-gate ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
 rally-gate ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
+rally-gate ALL=(root) NOPASSWD: /usr/bin/systemctl start rally-gate-update
 ```
 
 **Shut down** (confirmed on the page) exists because pulling power mid-write
@@ -141,6 +142,46 @@ radio can't scan reliably while serving, hence the gap of some seconds.
   port 80 (`CAPTIVE_PORT`, via `CAP_NET_BIND_SERVICE`) with a redirect to 57439,
   so a phone opens the page by itself.
 - Known ceiling: a phone that stays on the hotspot keeps the gate there.
+
+## Updates
+
+`POST /api/update` takes the body of `docs/updates.md` "What is sent", from the
+server or from **Update from file** in the Status card. The checks before the
+file arrives are `receiveUpdate` in `src/update/update-package.ts`: it writes to
+disk as it reads, and reads to the end even when it refuses. Accepted, the file
+lies in `/etc/rally-gate/update.bin` and gate-config starts
+`rally-gate-update.service`.
+
+**That file is untrusted again from there on**, since `rally-gate` can write it.
+`deploy/rally-gate-update` runs as root: it copies the file to
+`/opt/rally-gate/update`, checks it with the running version's code and keys
+(`verify-cli.ts`, root's files), and takes neither an argument nor a setting.
+Then it unpacks, switches `current`, runs that version's setup script, restarts
+both services and waits up to 3 minutes for proof:
+
+- gate-config answers with the new version, and
+- the broker accepted the new agent's login. A gate that wasn't logged in when
+  the update came (Update from file on the emergency Wi-Fi) may show instead
+  that somebody still reaches it: `GET /`, served by the new gate-config. The
+  page reloads itself for that. Its polling of `/api` doesn't count.
+
+Whether it was logged in is `server-connected` in the agent's runtime directory,
+which goes with the connection (`server-reached` stays, for the power-on window).
+It is recorded in `update/pending`; without an answer the login is required. The
+page view is `/etc/rally-gate/page-opened` with the version that served it,
+written only while `pending` exists and removed before each update. `rally-gate`
+could forge it, which only keeps a version whose signature was right.
+
+Otherwise it switches back and runs the old setup script. `update/pending` names
+both versions from before the switch until one is proven, and
+`rally-gate-update-check.service` looks for it at every start, so a power cut
+ends in one whole version. What resumes is the copy of the script that began
+(`update/updater`), never the one that came with the version on trial. Only the
+previous version is kept.
+
+Tested with a power cut at every command (`gate-update.spec.ts`), and as a whole
+by `npm run test:rig`. While an update installs or is on trial, the next one gets
+409 `busy`. 500 `notStarted` with `detail` means systemd refused to start the unit.
 
 ## Access
 

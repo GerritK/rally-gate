@@ -1,11 +1,21 @@
 import { GATE_CONFIG_PORT, parseTracking, VERSION } from '@rally-gate/shared';
 import express from 'express';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { statfs } from 'fs/promises';
 import { createServer } from 'http';
 import { uptime } from 'os';
-import { join } from 'path';
+import { dirname, join } from 'path';
+import { readSystemLevel } from '../agent/board';
 import { fieldDescriptors, GateConfig, isFieldName, validate } from '../fields';
-import { GATE_KEY_PATH, SERVER_REACHED_FILE } from '../paths';
+import {
+  GATE_KEY_PATH,
+  OUTBOX_DIR,
+  PAGE_OPENED_FILE,
+  SERVER_REACHED_FILE,
+  UPDATE_FILE,
+  UPDATE_PENDING_FILE,
+} from '../paths';
+import { receiveUpdate, refusalStatus } from '../update/update-package';
 import {
   newSession,
   POWER_ON_WINDOW_MS,
@@ -27,6 +37,8 @@ import {
   recentLog,
   restartAgent,
   resetWifi,
+  startUpdate,
+  updateActive,
   wifiJoin,
   wifiScan,
 } from './system';
@@ -99,7 +111,8 @@ app.use((req, res, next) => {
     return;
   }
   if (!unlocked && req.method !== 'GET') {
-    res.status(403).json({ error: 'locked' });
+    // After the body: closing on a sender mid-way would lose the answer.
+    req.on('end', () => res.status(403).json({ error: 'locked' })).resume();
     return;
   }
   res.locals.unlocked = unlocked;
@@ -107,6 +120,53 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json({ limit: '16kb' }));
+
+function detectionsWaiting(): boolean {
+  try {
+    return readdirSync(OUTBOX_DIR).length > 0;
+  } catch {
+    // The agent never ran.
+    return false;
+  }
+}
+
+let receivingUpdate = false;
+/**
+ * From the server or from this page, the same body (docs/updates.md "What is
+ * sent"). This only stores it; `deploy/rally-gate-update` checks it again as
+ * root and installs it.
+ */
+app.post('/api/update', async (req, res) => {
+  const mine = !receivingUpdate;
+  receivingUpdate = true;
+  try {
+    const busy = !mine || (await updateActive());
+    const { bavail, bsize } = await statfs(dirname(UPDATE_FILE));
+    const refused = await receiveUpdate(
+      req,
+      {
+        version: VERSION,
+        systemLevel: readSystemLevel() ?? 0,
+        busy,
+        detectionsWaiting: detectionsWaiting(),
+        freeBytes: bavail * bsize,
+      },
+      UPDATE_FILE,
+    );
+    if (refused) {
+      res.status(refusalStatus(refused)).json({ error: refused });
+      return;
+    }
+    const start = await startUpdate();
+    if (!start.ok) {
+      res.status(500).json({ error: 'notStarted', detail: start.output });
+      return;
+    }
+    res.json({ started: true });
+  } finally {
+    if (mine) receivingUpdate = false;
+  }
+});
 
 // Field rules travel to the browser so they have exactly one definition; the
 // page rebuilds input rules from them rather than restating the grammar in Vue,
@@ -256,6 +316,18 @@ app.post('/api/power-off', async (_req, res) => {
 // and apps/web (see the static-serving note in CLAUDE.md).
 const webDist = join(__dirname, '..', '..', 'web', 'dist');
 if (existsSync(webDist)) {
+  // Without a server, somebody opening the page proves an update: they still
+  // reach the gate. Not `/api`, which an open page asks by itself.
+  app.get('/', (_req, _res, next) => {
+    try {
+      if (existsSync(UPDATE_PENDING_FILE)) {
+        writeFileSync(PAGE_OPENED_FILE, VERSION);
+      }
+    } catch (err) {
+      console.error('[gate-config] page view not noted', err);
+    }
+    next();
+  });
   app.use(express.static(webDist));
   app.get(/.*/, (_req, res) => res.sendFile(join(webDist, 'index.html')));
 }

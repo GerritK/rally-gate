@@ -454,6 +454,9 @@ run "Installing emergency Wi-Fi support" sudo apt-get install -y dnsmasq-base iw
 sudo mkdir -p /etc/NetworkManager/dnsmasq-shared.d
 echo 'address=/#/10.42.0.1' | sudo tee /etc/NetworkManager/dnsmasq-shared.d/rally-gate-captive.conf >/dev/null
 
+# An update from the dashboard still proving itself would switch back.
+sudo systemctl stop rally-gate-update rally-gate-update-check 2>/dev/null || true
+sudo rm -rf "$INSTALL_DIR/update"
 run "Selecting this version" sudo sh -c 'ln -sfn "$1" "$2.new" && mv -T "$2.new" "$2"' sh "$CODE_DIR" "$INSTALL_DIR/current"
 # Units, permissions, rally-gate-net and the beep command belong to the version.
 run "Setting up this version" sudo bash "$CODE_DIR/deploy/setup-gate-pi.sh"

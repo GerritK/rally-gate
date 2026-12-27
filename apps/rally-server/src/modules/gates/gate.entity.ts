@@ -21,6 +21,10 @@ export class Gate {
   @Column({ type: 'varchar', nullable: true })
   board?: GateBoard;
 
+  /** A Pi only: whether an update brings all it needs, or the installer has to run. */
+  @Column({ type: 'int', nullable: true })
+  systemLevel?: number;
+
   /**
    * Where this gate's MQTT connection comes from — observed, not reported,
    * since a gate with Wi-Fi, Ethernet and a hotspot can't tell which of its

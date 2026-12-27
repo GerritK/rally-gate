@@ -19,6 +19,7 @@ const run = promisify(execFile);
  * The sudoers rules in deploy/setup-gate-pi.sh permit exactly these commands.
  */
 const AGENT_UNIT = 'rally-gate-agent';
+const UPDATE_UNIT = 'rally-gate-update';
 
 /** Where chrony picks up dynamically supplied servers; see gate-config-ui.md. */
 const CHRONY_SOURCE_DIR = process.env.CHRONY_SOURCE_DIR ?? '/run/chrony-rally';
@@ -50,6 +51,22 @@ export function restartAgent(): Promise<CommandResult> {
 export async function powerOff(): Promise<CommandResult> {
   await attempt('/usr/local/bin/rally-gate-beep', ['shutdown']);
   return attempt('sudo', ['systemctl', 'poweroff']);
+}
+
+/** Returns once it runs: the unit restarts gate-config later on. */
+export function startUpdate(): Promise<CommandResult> {
+  return attempt('sudo', ['systemctl', 'start', UPDATE_UNIT]);
+}
+
+/** Installing, or proving an update after a restart of the gate. */
+export async function updateActive(): Promise<boolean> {
+  // ok as soon as one of them is active.
+  const { ok } = await attempt('systemctl', [
+    'is-active',
+    UPDATE_UNIT,
+    `${UPDATE_UNIT}-check`,
+  ]);
+  return ok;
 }
 
 export function agentActive(): Promise<CommandResult> {

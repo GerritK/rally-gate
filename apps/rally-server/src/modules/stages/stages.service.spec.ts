@@ -23,6 +23,7 @@ type StageRow = {
 function makeService(
   initialStages: StageRow[],
   rally: RallyStatus = RallyStatus.RUNNING,
+  updatingGateId: string | null = null,
 ) {
   const state: StageRow[] = initialStages.map((s) => ({ ...s }));
   const stages = {
@@ -90,6 +91,7 @@ function makeService(
         { findOneBy: () => Promise.resolve({ status: rally }) } as never,
         {} as never,
       ),
+      { updatingGateId: () => updatingGateId } as never,
     ),
     gateAssignmentsService,
     emitter,
@@ -445,5 +447,29 @@ describe('timetable stages', () => {
       response: { code: 'noFirstStart' },
     });
     expect(gateAssignmentsService.activateForStage).not.toHaveBeenCalled();
+  });
+});
+
+describe('StagesService.activate while a gate updates', () => {
+  const stage: StageRow = { id: 'SS1', status: StageStatus.NOT_STARTED };
+
+  it('is refused for a stage that uses the gate', async () => {
+    const { service, gateAssignmentsService, state } = makeService(
+      [stage],
+      RallyStatus.RUNNING,
+      'G1',
+    );
+    await expect(service.activate('SS1', true)).rejects.toMatchObject({
+      response: { code: 'gateUpdating', params: { gate: 'G1' } },
+    });
+    expect(gateAssignmentsService.activateForStage).not.toHaveBeenCalled();
+    expect(state[0].status).toBe(StageStatus.NOT_STARTED);
+  });
+
+  it('is allowed for any other stage', async () => {
+    const { service } = makeService([stage], RallyStatus.RUNNING, 'G2');
+    await expect(service.activate('SS1', false)).resolves.toMatchObject({
+      status: StageStatus.ACTIVE,
+    });
   });
 });

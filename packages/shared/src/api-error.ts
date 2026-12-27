@@ -29,6 +29,11 @@ export enum ApiErrorCode {
   GATE_NOT_WAITING = 'gateNotWaiting',
   /** No address or no key yet: the gate never logged in to this server. */
   GATE_NOT_CONFIGURABLE = 'gateNotConfigurable',
+  CLOSE_STAGE_BEFORE_UPDATE = 'closeStageBeforeUpdate',
+  /** `params.gate`: one of the stage's gates, for 5 minutes at most. */
+  GATE_UPDATING = 'gateUpdating',
+  /** A development build, or nothing for this gate's board. */
+  NO_UPDATE_FILE = 'noUpdateFile',
   STAGE_RUN_NOT_FOUND = 'stageRunNotFound',
   FINISH_NOT_AFTER_START = 'finishNotAfterStart',
   INVALID_TIME = 'invalidTime',

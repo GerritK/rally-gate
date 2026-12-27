@@ -61,6 +61,25 @@
     "shutDown": "Shut down",
     "writeFailed": "Could not save: {detail}"
   },
+  "update": {
+    "button": "Update from file",
+    "title": "Update this gate?",
+    "text": "The gate installs {file} and restarts, which takes about a minute. If the new version doesn't run, it goes back to this one.",
+    "confirm": "Update",
+    "installing": "Installing. Stay connected to the gate: this page reloads when the new version runs. If it doesn't, open it again within 3 minutes, or the gate goes back to its old version.",
+    "kept": "The new version didn't start here. The gate still runs {version}.",
+    "notStarted": "The gate could not start the update: {detail}",
+    "error": {
+      "locked": "This page is read only now. Open it again from the dashboard's Hardware page.",
+      "notNewer": "This gate already runs this version or a newer one.",
+      "waitingDetections": "This gate still has detections to send. Try again once it has reached its server.",
+      "systemLevel": "This version needs the installer once, with internet.",
+      "busy": "This gate is already installing an update.",
+      "invalid": "This is not a Rally Gate update file, or it is damaged.",
+      "wrongBoard": "This file is for another kind of gate.",
+      "noSpace": "Not enough space on this gate."
+    }
+  },
   "fieldError": {
     "unknown": "Unknown setting.",
     "notText": "Must be text.",

@@ -241,6 +241,9 @@ export class GatesService {
     if (heartbeat.board && GATE_BOARDS.includes(heartbeat.board)) {
       gate.board = heartbeat.board;
     }
+    if (Number.isSafeInteger(heartbeat.systemLevel)) {
+      gate.systemLevel = heartbeat.systemLevel;
+    }
     // Always overwritten: a gate that stops reporting chrony must read as
     // unknown, not keep its last "synced".
     gate.ntpSynced =

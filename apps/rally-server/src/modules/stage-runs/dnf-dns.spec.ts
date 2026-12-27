@@ -57,6 +57,7 @@ describe('DNF and DNS', () => {
       } as never,
       emitter as never,
       {} as never,
+      {} as never,
     );
     runs = new StageRunsService(
       dataSource.getRepository(StageRun),

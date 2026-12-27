@@ -1,5 +1,5 @@
-import { writeFileSync } from 'fs';
-import { SERVER_REACHED_FILE } from '../paths';
+import { rmSync, writeFileSync } from 'fs';
+import { SERVER_CONNECTED_FILE, SERVER_REACHED_FILE } from '../paths';
 import { createAdapter } from './adapters/create-adapter';
 import { Buzzer } from './buzzer';
 import { config, invalidSettings } from './config';
@@ -62,12 +62,23 @@ uplink.onConnect(() => {
   if (process.env.RUNTIME_DIRECTORY) {
     try {
       writeFileSync(SERVER_REACHED_FILE, '');
+      writeFileSync(SERVER_CONNECTED_FILE, '');
     } catch {
-      // Only keeps gate-config open up to its 3 minutes; never worth a crash.
+      // Only keeps gate-config open up to its 3 minutes, or undoes an update;
+      // never worth a crash.
     }
   }
 });
-uplink.onDisconnect(() => (state.connected = false));
+uplink.onDisconnect(() => {
+  state.connected = false;
+  if (process.env.RUNTIME_DIRECTORY) {
+    try {
+      rmSync(SERVER_CONNECTED_FILE, { force: true });
+    } catch {
+      // Left behind it only makes an update prove more than it has to.
+    }
+  }
+});
 const heartbeatTimer = setInterval(sendHeartbeat, config.heartbeatIntervalMs);
 
 const statusSignals = new StatusSignals();

@@ -145,7 +145,9 @@ the root `CLAUDE.md` "Architecture".
 
 Everything is gate → server. Gate health comes from the heartbeat; "shut down
 all gates" is rally-server calling each online gate's gate-config
-`POST /api/power-off` over the observed `Gate.address`.
+`POST /api/power-off` over the observed `Gate.address`, and "Update gates" sends
+one gate after the other its file by `POST /api/update` (`updates.md`). A gate is
+done when its heartbeat carries the new version, not when it accepted the file.
 
 **Decoders run all the time, never only during a live stage.** A lost or late
 "start" leaves a gate silently deaf mid-stage — drivers with no time — while a
