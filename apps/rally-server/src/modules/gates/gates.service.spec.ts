@@ -1,3 +1,4 @@
+import { esp32Messages } from '../../common/esp32-messages';
 import { GatesService, measureClockOffsetMs } from './gates.service';
 
 function makeService(opts: {
@@ -103,6 +104,42 @@ describe('GatesService.recordHeartbeat', () => {
     // Unknown, not "still synced": the last report may be long out of date.
     const unknown = await service.recordHeartbeat('GATE1', {});
     expect(unknown).toMatchObject({ ntpSynced: null, ntpOffsetMs: null });
+  });
+});
+
+describe('GatesService with an ESP32 gate', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('understands its heartbeat, before and after its clock is set', async () => {
+    const messages = esp32Messages('heartbeat');
+    expect(messages).toHaveLength(2);
+    const [synced, unsynced] = messages;
+    jest.useFakeTimers({ now: new Date('2026-10-08T21:04:05.623Z') });
+    const { service, gates } = makeService({});
+
+    await service.handleMqttMessage(synced);
+    expect(gates.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        id: 'CLUB_CHECKIN',
+        capabilities: 'nfc',
+        version: 'v0.3.0',
+        clockOffsetMs: 500,
+        ntpSynced: true,
+        ntpOffsetMs: 0.412,
+      }),
+    );
+
+    await service.handleMqttMessage(unsynced);
+    expect(gates.save).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        capabilities: 'nfc',
+        ntpSynced: false,
+        ntpOffsetMs: null,
+      }),
+    );
+    expect(gates.save).not.toHaveBeenLastCalledWith(
+      expect.objectContaining({ clockOffsetMs: 500 }),
+    );
   });
 });
 

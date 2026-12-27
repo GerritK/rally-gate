@@ -1,4 +1,5 @@
 #include <gate_core.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <unity.h>
 
@@ -79,20 +80,40 @@ void test_detection_time_unknown_across_reboot() {
   TEST_ASSERT_EQUAL_INT64(1000000000, out);
 }
 
-void test_detection_json() {
+// Line `n` of test/mqtt-messages.txt, "<topic> <payload>". rally-server's tests
+// read the same lines, so neither side can change the format alone.
+void assertMessage(int n, const char *topic, const char *payload) {
+  FILE *f = fopen("test/mqtt-messages.txt", "r");
+  TEST_ASSERT_NOT_NULL_MESSAGE(f, "test/mqtt-messages.txt: run from firmware/esp32-gate");
+  char expected[512] = "";
+  for (int i = 0; i <= n; i++) TEST_ASSERT_NOT_NULL(fgets(expected, sizeof expected, f));
+  fclose(f);
+  expected[strcspn(expected, "\r\n")] = '\0';
+  char actual[512];
+  snprintf(actual, sizeof actual, "%s %s", topic, payload);
+  TEST_ASSERT_EQUAL_STRING(expected, actual);
+}
+
+void test_detection_messages() {
   Detection t = {};
   strcpy(t.gateId, "CLUB_CHECKIN");
   strcpy(t.eventId, "0f8fad5b-d9cb-469f-a165-70867728950e");
   strcpy(t.uid, "04A10BFF007C80");
-  char out[320];
+  char topic[64], out[320];
+  gateTopic(t.gateId, "detections", topic);
   detectionJson(t, 1791493445123456LL, false, out, sizeof out);
-  TEST_ASSERT_EQUAL_STRING(
-      "{\"eventId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"gateId\":\"CLUB_CHECKIN\","
-      "\"transponderId\":\"04A10BFF007C80\",\"transponderKind\":\"NFC\","
-      "\"timestampGate\":\"2026-10-08T21:04:05.123Z\",\"source\":\"nfc\"}",
-      out);
+  assertMessage(0, topic, out);
   detectionJson(t, 1791493445123456LL, true, out, sizeof out);
-  TEST_ASSERT_NOT_NULL(strstr(out, ",\"metadata\":{\"timeUnknown\":true}}"));
+  assertMessage(1, topic, out);
+}
+
+void test_heartbeat_messages() {
+  char topic[64], out[256];
+  gateTopic("CLUB_CHECKIN", "heartbeat", topic);
+  heartbeatJson("v0.3.0", 1791493445123456LL, true, 0.412f, out, sizeof out);
+  assertMessage(2, topic, out);
+  heartbeatJson("v0.3.0", 0, false, 0, out, sizeof out);
+  assertMessage(3, topic, out);
 }
 
 void test_valid_gate_id() {
@@ -263,7 +284,8 @@ int main() {
   RUN_TEST(test_detection_time_waits_for_sync);
   RUN_TEST(test_detection_time_from_monotonic_after_sync);
   RUN_TEST(test_detection_time_unknown_across_reboot);
-  RUN_TEST(test_detection_json);
+  RUN_TEST(test_detection_messages);
+  RUN_TEST(test_heartbeat_messages);
   RUN_TEST(test_valid_gate_id);
   RUN_TEST(test_check_buffered);
   RUN_TEST(test_json_escape);

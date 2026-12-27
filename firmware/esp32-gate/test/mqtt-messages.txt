@@ -1,0 +1,4 @@
+rally/gates/CLUB_CHECKIN/detections {"eventId":"0f8fad5b-d9cb-469f-a165-70867728950e","gateId":"CLUB_CHECKIN","transponderId":"04A10BFF007C80","transponderKind":"NFC","timestampGate":"2026-10-08T21:04:05.123Z","source":"nfc"}
+rally/gates/CLUB_CHECKIN/detections {"eventId":"0f8fad5b-d9cb-469f-a165-70867728950e","gateId":"CLUB_CHECKIN","transponderId":"04A10BFF007C80","transponderKind":"NFC","timestampGate":"2026-10-08T21:04:05.123Z","source":"nfc","metadata":{"timeUnknown":true}}
+rally/gates/CLUB_CHECKIN/heartbeat {"capabilities":"nfc","version":"v0.3.0","sentAt":"2026-10-08T21:04:05.123Z","ntpSynced":true,"ntpOffsetMs":0.412}
+rally/gates/CLUB_CHECKIN/heartbeat {"capabilities":"nfc","version":"v0.3.0","ntpSynced":false}

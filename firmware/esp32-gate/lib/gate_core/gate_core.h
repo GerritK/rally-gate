@@ -272,6 +272,29 @@ inline int detectionJson(const Detection &d, int64_t timeUs, bool timeUnknown,
                   timeUnknown ? ",\"metadata\":{\"timeUnknown\":true}" : "");
 }
 
+// `sentAtUs` 0 while the clock was never set: a 1970 timestamp would read on
+// the server as a gate fifty years off. ntpSynced/ntpOffsetMs are named for
+// chrony, filled from our own client: same meaning, see gate-heartbeat.ts.
+inline int heartbeatJson(const char *version, int64_t sentAtUs, bool synced,
+                         float offsetMs, char *out, size_t size) {
+  char sentAt[40] = "";
+  if (sentAtUs != 0) {
+    char iso[25];
+    isoTime(sentAtUs, iso);
+    snprintf(sentAt, sizeof sentAt, ",\"sentAt\":\"%s\"", iso);
+  }
+  char offset[40] = "";
+  if (synced) snprintf(offset, sizeof offset, ",\"ntpOffsetMs\":%.3f", offsetMs);
+  return snprintf(out, size,
+                  "{\"capabilities\":\"nfc\",\"version\":\"%s\"%s,\"ntpSynced\":%s%s}",
+                  version, sentAt, synced ? "true" : "false", offset);
+}
+
+// `kind` is "detections" or "heartbeat".
+inline void gateTopic(const char *gateId, const char *kind, char out[64]) {
+  snprintf(out, 64, "rally/gates/%s/%s", gateId, kind);
+}
+
 // GATE_ID_PATTERN in packages/shared, by hand: the server ignores heartbeats
 // from any other id, and the Pi gates use the same rule.
 inline bool validGateId(const char *id) {
