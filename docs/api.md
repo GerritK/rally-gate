@@ -115,6 +115,10 @@ reconnect.
 - `rally` — `RallyInfo` on every change, status included; every stream
   carries it, so the app bar follows on any page with one
 
+Every stream also gets a `ping` every `LIVE_PING_MS`: a Wi-Fi that drops without a
+word raises no error in the browser, so a client that hears none for 25 s shows
+Offline and connects anew (`live-connection.ts`).
+
 Without a login the stream carries `stage-run`, `stage-run-deleted`, `stage-run-split`, `dns`, `stage`, `entry`,
 `penalty` and `rally` only: passings, transponders and gates are internal.
 

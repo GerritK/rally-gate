@@ -1,5 +1,9 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AccessRole, type LiveEventType } from '@rally-gate/shared';
+import {
+  AccessRole,
+  LIVE_PING_MS,
+  type LiveEventType,
+} from '@rally-gate/shared';
 import type { Principal } from '../auth/auth.service';
 import { LiveController } from './live.controller';
 
@@ -44,5 +48,17 @@ describe('LiveController', () => {
       invitation: null,
     };
     expect(received(marshal)).toHaveLength(9);
+  });
+
+  it('pings while nothing happens, so a dead connection is noticed', () => {
+    jest.useFakeTimers();
+    const types: (string | undefined)[] = [];
+    const subscription = new LiveController(new EventEmitter2())
+      .stream(null)
+      .subscribe((e) => types.push(e.type));
+    jest.advanceTimersByTime(2 * LIVE_PING_MS);
+    subscription.unsubscribe();
+    jest.useRealTimers();
+    expect(types).toEqual(['ping', 'ping']);
   });
 });

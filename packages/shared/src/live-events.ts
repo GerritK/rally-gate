@@ -20,3 +20,10 @@ export type LiveEventType =
    */
   | 'entry'
   | 'penalty';
+
+/**
+ * How often `/api/live` sends a `ping` when nothing else happens. A Wi-Fi that
+ * drops without closing the connection raises no error in the browser, so
+ * missing pings are the only sign.
+ */
+export const LIVE_PING_MS = 10_000;
