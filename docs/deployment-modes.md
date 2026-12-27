@@ -132,6 +132,22 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   reason to need them, and nothing removes them by age. A failed backup is an
   error in the console and never keeps a stage or the rally from closing. None
   with `DB_PATH` or Postgres. Same disk, so it doesn't replace Download.
+- **The version that last opened an event is stored in the file** (table
+  `opened_with`), read before TypeORM connects, because `synchronize` changes
+  the tables right then and an older version may not read them afterwards
+  (`event-version.ts`). None stored counts as older. Before another version
+  opens the file for the first time, it is copied to `Backups/<event> - before
+  <version>.rallygate`, with ` (2)` added rather than replacing a copy. If that
+  fails, the event isn't opened (500 `eventCopyFailed`). These copies survive
+  closing the rally; "Delete with backups" takes them along.
+- **An event a newer version had is refused** by Open and Import (409
+  `eventNeedsNewerVersion`, or `eventNeedsNewerVersionOrCopy` naming the newest
+  copy this version can open). A restart straight into such an event, or one
+  whose copy fails, starts the lobby instead, which says why (`notOpened`).
+  Only a release refuses: a development build (`v0.4.0-3-gabc1234`, `dev`,
+  `unknown`) opens every event, after a copy whenever the version differs. A
+  file last opened by a build without a version number is never refused
+  either. With `DB_PATH` or Postgres none of this happens.
 - **Import** (organiser only) puts a `.rallygate` file into the folder,
   listed but not opened (opening is a switch). Checked in a temp file before
   it lands there: at most 100 MB (413 `importTooLarge`), a SQLite file with

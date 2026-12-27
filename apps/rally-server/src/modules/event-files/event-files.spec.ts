@@ -16,6 +16,7 @@ import Database from 'better-sqlite3';
 import { Readable } from 'node:stream';
 import { DataSource, Repository } from 'typeorm';
 import { Gate } from '../gates/gate.entity';
+import { RallyInfo } from '../rally-info/rally-info.entity';
 import { Stage } from '../stages/stage.entity';
 import {
   eventFileName,
@@ -25,12 +26,23 @@ import {
   writeCurrentEventFile,
 } from './event-files';
 import { EventFilesService } from './event-files.service';
+import { needsNewerVersion, prepareCurrentEvent } from './event-version';
 import { KnownHardwareService } from './known-hardware.service';
+
+// Jest allows only names starting with "mock" in the factory.
+let mockVersion = 'v0.4.0';
+jest.mock('@rally-gate/shared', () => ({
+  ...jest.requireActual<object>('@rally-gate/shared'),
+  get VERSION() {
+    return mockVersion;
+  },
+}));
 
 let dir: string;
 const env = { ...process.env };
 
 beforeEach(() => {
+  mockVersion = 'v0.4.0';
   dir = mkdtempSync(join(tmpdir(), 'rally-events-'));
   process.env = { ...env, EVENTS_DIR: dir };
   delete process.env.DB_PATH;
@@ -129,6 +141,14 @@ function eventDb(path: string, name = 'Eifel'): void {
   db.prepare('INSERT INTO rally_info VALUES (?, ?)').run('rally', name);
   db.close();
 }
+
+/** As v0.2.0's TypeORM created them, dumped from a file it wrote. */
+const V020_TABLES = `
+CREATE TABLE "rally_info" ("id" varchar PRIMARY KEY NOT NULL, "name" varchar NOT NULL, "date" varchar, "location" varchar, "status" varchar NOT NULL DEFAULT ('SETUP'));
+CREATE TABLE "stage" ("id" varchar PRIMARY KEY NOT NULL, "name" varchar NOT NULL, "stageNumber" integer NOT NULL, "status" varchar NOT NULL DEFAULT ('NOT_STARTED'), "scoring" varchar NOT NULL DEFAULT ('OVERALL'), "expectedDurationMs" integer, "minDurationMs" integer, "startOrder" text, "startOrderFrozenAt" datetime);
+INSERT INTO rally_info (id, name) VALUES ('rally', 'Eifel');
+INSERT INTO stage (id, name, stageNumber) VALUES ('WP1', 'Forest', 1);
+`;
 
 function upload(path: string): Readable {
   return Readable.from([readFileSync(path)]);
@@ -417,6 +437,206 @@ describe('EventFilesService', () => {
     await lobby.create({ name: 'Eifel', date: '2026-10-12' });
     expect(resolveEventFile(dir)).toBe('2026-10-12 Eifel.rallygate');
     expect(emitter.emit).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('needsNewerVersion', () => {
+  it.each([
+    ['v0.5.0', 'v0.4.0', true],
+    ['v0.10.0', 'v0.9.0', true],
+    ['v0.4.0-3-gabc1234', 'v0.4.0', true],
+    ['v0.4.0', 'v0.4.0', false],
+    ['v0.4.0-dirty', 'v0.4.0', false],
+    ['v0.4.0', 'v0.5.0', false],
+    ['v0.4.0-3-gabc1234', 'v0.5.0', false],
+    ['dev', 'v0.4.0', false],
+    ['v0.5.0', 'v0.4.0-3-gabc1234', false],
+    ['v0.5.0', 'dev', false],
+    ['v0.5.0', 'unknown', false],
+  ])('%s opened by %s: %s', (stored, running, refused) => {
+    expect(needsNewerVersion(stored, running)).toBe(refused);
+  });
+});
+
+describe('opening an event with another version', () => {
+  const FILE = 'Eifel.rallygate';
+  const lobby = () =>
+    new EventFilesService({ emit: jest.fn() } as unknown as EventEmitter2);
+  const backups = () =>
+    existsSync(join(dir, 'Backups')) ? readdirSync(join(dir, 'Backups')) : [];
+  const openWith = (version: string, file = FILE) => {
+    mockVersion = version;
+    return lobby().open(file);
+  };
+
+  it('copies it once per newer version, keeping what was in it', async () => {
+    eventDb(join(dir, FILE));
+    await openWith('v0.4.0');
+    expect(backups()).toEqual(['Eifel - before 0.4.0.rallygate']);
+    await openWith('v0.4.0');
+    expect(await prepareCurrentEvent()).toBeNull();
+    expect(backups()).toHaveLength(1);
+    await openWith('v0.5.0');
+    expect(backups()).toEqual([
+      'Eifel - before 0.4.0.rallygate',
+      'Eifel - before 0.5.0.rallygate',
+    ]);
+    expect(rallyName(join(dir, 'Backups', backups()[1]))).toBe('Eifel');
+    expect(lobby().info().events).toMatchObject([{ backups: 2 }]);
+  });
+
+  it('never overwrites the copy of an earlier event of that name', async () => {
+    eventDb(join(dir, FILE), 'First');
+    await openWith('v0.4.0');
+    lobby().delete(FILE);
+    eventDb(join(dir, FILE), 'Second');
+    await openWith('v0.4.0');
+    const [second, first] = backups();
+    expect(second).toBe('Eifel - before 0.4.0 (2).rallygate');
+    expect(rallyName(join(dir, 'Backups', first))).toBe('First');
+    lobby().delete(FILE, true);
+    expect(backups()).toEqual([]);
+  });
+
+  it('makes no copy of an event this version created', async () => {
+    await lobby().create({ name: 'Eifel', date: '2026-10-12' });
+    expect(await prepareCurrentEvent()).toBeNull();
+    expect(backups()).toEqual([]);
+  });
+
+  it('refuses one a newer version had, naming the copy that opens here', async () => {
+    eventDb(join(dir, FILE));
+    await openWith('v0.4.0');
+    await openWith('v0.5.0');
+    await openWith('v0.6.0');
+    await expect(openWith('v0.4.0')).rejects.toMatchObject({
+      status: 409,
+      response: {
+        code: 'eventNeedsNewerVersionOrCopy',
+        params: {
+          version: '0.6.0',
+          running: '0.4.0',
+          copy: 'Eifel - before 0.5.0.rallygate',
+        },
+      },
+    });
+    // The restart straight into the event current.json names.
+    await expect(prepareCurrentEvent()).resolves.toMatchObject({
+      code: 'eventNeedsNewerVersionOrCopy',
+    });
+    lobby().delete(FILE, true);
+    eventDb(join(dir, FILE));
+    await openWith('v0.5.0');
+    rmSync(join(dir, 'Backups'), { recursive: true });
+    await expect(openWith('v0.4.0')).rejects.toMatchObject({
+      response: { code: 'eventNeedsNewerVersion' },
+    });
+  });
+
+  it('refuses to import one a newer version had, replacing nothing', async () => {
+    eventDb(join(dir, 'New.rallygate'), 'New');
+    await openWith('v0.5.0', 'New.rallygate');
+    eventDb(join(dir, FILE), 'Old');
+    mockVersion = 'v0.4.0';
+    await expect(
+      lobby().importEvent(upload(join(dir, 'New.rallygate')), FILE, true),
+    ).rejects.toMatchObject({ response: { code: 'eventNeedsNewerVersion' } });
+    expect(rallyName(join(dir, FILE))).toBe('Old');
+  });
+
+  it('does not open it when the copy fails', async () => {
+    eventDb(join(dir, FILE));
+    eventDb(join(dir, 'last.rallygate'));
+    writeCurrentEventFile(dir, 'last.rallygate');
+    // A file where the folder should be.
+    writeFileSync(join(dir, 'Backups'), '');
+    const service = lobby();
+    await expect(service.open(FILE)).rejects.toMatchObject({
+      response: { code: 'eventCopyFailed' },
+    });
+    expect(resolveEventFile(dir)).toBe('last.rallygate');
+    await expect(prepareCurrentEvent()).resolves.toMatchObject({
+      code: 'eventCopyFailed',
+      params: { reason: 'EEXIST: file already exists' },
+    });
+    expect(service.info().events).toHaveLength(2);
+    // Not marked as this version's: the next try copies.
+    rmSync(join(dir, 'Backups'));
+    await service.open(FILE);
+    expect(backups()).toEqual(['Eifel - before 0.4.0.rallygate']);
+  });
+
+  it('starts though a power cut left half a copy', async () => {
+    eventDb(join(dir, FILE));
+    mkdirSync(join(dir, 'Backups'));
+    writeFileSync(
+      join(dir, 'Backups', 'Eifel - before 0.4.0.rallygate.partial'),
+      'half',
+    );
+    expect(await prepareCurrentEvent()).toBeNull();
+    expect(backups()).toEqual(['Eifel - before 0.4.0.rallygate']);
+  });
+
+  it('keeps the copy when the rally closes', async () => {
+    eventDb(join(dir, FILE));
+    await openWith('v0.4.0');
+    const db = new Database(join(dir, FILE));
+    try {
+      await new EventFilesService(
+        { emit: jest.fn() } as unknown as EventEmitter2,
+        undefined,
+        {
+          options: { database: join(dir, FILE) },
+          driver: { databaseConnection: db },
+        } as unknown as DataSource,
+      ).backUpClosedRally();
+    } finally {
+      db.close();
+    }
+    expect(backups()).toEqual([
+      'Eifel - before 0.4.0.rallygate',
+      'Eifel - rally closed.rallygate',
+    ]);
+  });
+
+  it("copies v0.2.0's tables before TypeORM changes them", async () => {
+    const path = join(dir, FILE);
+    const old = new Database(path);
+    old.exec(V020_TABLES);
+    old.close();
+    const columns = (file: string) => {
+      const db = new Database(file, { readonly: true });
+      const names = (db.pragma('table_info(stage)') as { name: string }[]).map(
+        (c) => c.name,
+      );
+      db.close();
+      return names;
+    };
+    const before = columns(path);
+
+    expect(await prepareCurrentEvent()).toBeNull();
+    const source = new DataSource({
+      type: 'better-sqlite3',
+      database: path,
+      entities: [RallyInfo, Stage],
+      synchronize: true,
+    });
+    await source.initialize();
+    try {
+      expect(await source.getRepository(Stage).find()).toMatchObject([
+        { id: 'WP1', name: 'Forest' },
+      ]);
+    } finally {
+      await source.destroy();
+    }
+
+    expect(columns(path)).not.toEqual(before);
+    const copy = join(dir, 'Backups', 'Eifel - before 0.4.0.rallygate');
+    expect(columns(copy)).toEqual(before);
+    expect(rallyName(copy)).toBe('Eifel');
+    // synchronize left the version alone, so this isn't a first opening.
+    expect(await prepareCurrentEvent()).toBeNull();
+    expect(backups()).toHaveLength(1);
   });
 });
 

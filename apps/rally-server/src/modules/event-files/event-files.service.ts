@@ -9,19 +9,12 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ApiErrorCode, StageStatus } from '@rally-gate/shared';
+import { ApiErrorBody, ApiErrorCode, StageStatus } from '@rally-gate/shared';
 import Database from 'better-sqlite3';
 import { randomUUID } from 'node:crypto';
-import {
-  copyFileSync,
-  createWriteStream,
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-} from 'node:fs';
+import { copyFileSync, createWriteStream, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { DataSource, Repository } from 'typeorm';
@@ -39,12 +32,19 @@ import {
   importFileName,
   isEventFile,
   listBackups,
+  listClosingBackups,
   listEventFiles,
   rallyBackupPath,
   resolveEventFile,
   stageBackupPath,
   writeCurrentEventFile,
 } from './event-files';
+import {
+  assertNotNewer,
+  copyDatabase,
+  prepareEventFile,
+  stampNewEventFile,
+} from './event-version';
 
 export interface EventInfo {
   /** The open event: a file name, or the Postgres database name. Null in
@@ -55,6 +55,9 @@ export interface EventInfo {
   switchable: boolean;
   /** `backups`: how many copies Delete can take along. */
   events: (EventFile & { backups: number })[];
+  /** Why the server started in the lobby instead of the event it should
+   *  have opened; null otherwise. */
+  notOpened: ApiErrorBody | null;
 }
 
 /**
@@ -64,6 +67,8 @@ export interface EventInfo {
 @Injectable()
 export class EventFilesService {
   private readonly logger = new Logger(EventFilesService.name);
+  /** Set by `main.ts`, which decides before there is a Nest app. */
+  notOpened: ApiErrorBody | null = null;
 
   constructor(
     private readonly emitter: EventEmitter2,
@@ -85,6 +90,7 @@ export class EventFilesService {
             backups: listBackups(dir, event.file).length,
           }))
         : [],
+      notOpened: this.notOpened,
     };
   }
 
@@ -126,6 +132,7 @@ export class EventFilesService {
       await target
         .getRepository(RallyInfo)
         .save({ id: RALLY_INFO_ID, name, date });
+      stampNewEventFile(path);
     } catch (err) {
       await target.destroy().catch(() => {});
       rmSync(path, { force: true });
@@ -141,6 +148,8 @@ export class EventFilesService {
     if (file === this.currentFile()) {
       return { file };
     }
+    // Here and not only on the restart, so a refusal leaves this event open.
+    await prepareEventFile(dir, file);
     return this.switchTo(dir, file);
   }
 
@@ -172,7 +181,7 @@ export class EventFilesService {
     this.assertListed(dir, file);
     const target = tempPath();
     if (file === this.currentFile()) {
-      await this.backUpOpenEvent(target);
+      await this.openDatabase().backup(target);
       return target;
     }
     const db = new Database(join(dir, file), {
@@ -187,10 +196,9 @@ export class EventFilesService {
     return target;
   }
 
-  private async backUpOpenEvent(target: string): Promise<void> {
+  private openDatabase(): Database.Database {
     const driver = this.dataSource?.driver as BetterSqlite3Driver;
-    const db = driver.databaseConnection as Database.Database;
-    await db.backup(target);
+    return driver.databaseConnection as Database.Database;
   }
 
   /**
@@ -203,11 +211,12 @@ export class EventFilesService {
     await this.backUp((dir, file) => stageBackupPath(dir, file, stageId));
   }
 
-  /** The final state with every correction, so the stages' copies can go. */
+  /** The final state with every correction, so the stages' copies can go.
+   *  Those from before an update stay: an older version may need them. */
   @OnEvent('rally.closed')
   async backUpClosedRally(): Promise<void> {
     await this.backUp(rallyBackupPath, (dir, file, path) => {
-      for (const backup of listBackups(dir, file)) {
+      for (const backup of listClosingBackups(dir, file)) {
         if (backup !== path) rmSync(backup);
       }
     });
@@ -222,21 +231,11 @@ export class EventFilesService {
     const file = this.currentFile();
     if (!dir || !file) return;
     const path = pathFor(dir, file);
-    // Renamed once complete, so a server stopped halfway leaves no backup
-    // that only looks like one.
-    const partial = `${path}.partial`;
     try {
-      mkdirSync(dirname(path), { recursive: true });
-      await this.backUpOpenEvent(partial);
-      renameSync(partial, path);
+      await copyDatabase(this.openDatabase(), path);
       cleanUp?.(dir, file, path);
     } catch (err) {
       this.logger.error(`Backup to ${path} failed: ${String(err)}`);
-      try {
-        rmSync(partial, { force: true });
-      } catch {
-        // `force` covers only a missing file, not a folder gone or read-only.
-      }
     }
   }
 
@@ -278,6 +277,12 @@ export class EventFilesService {
     try {
       await receive(body, temp, maxBytes);
       assertRallyGateEvent(temp);
+      const db = new Database(temp, { readonly: true, fileMustExist: true });
+      try {
+        assertNotNewer(db, dir, file);
+      } finally {
+        db.close();
+      }
       deleteEventFile(dir, file);
       // Copy, not rename: the temp folder may be on another drive.
       copyFileSync(temp, join(dir, file));
