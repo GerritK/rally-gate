@@ -76,13 +76,6 @@ One line each; the linked doc has the detail. History is in git.
 
 ## Next
 
-- **Audit findings (2026-10-19)**, most urgent first.
-  1. *Gate services run as the installing user,* which on Raspberry Pi OS has
-     `NOPASSWD: ALL`, so the narrow sudoers rules and `rally-gate-net` don't
-     bound anything once gate-config or gate-agent runs foreign code. Fix: a
-     system user (`useradd --system --groups gpio,plugdev rally-gate`) as
-     `User=` of both units, owning `/etc/rally-gate`.
-
 - **Class and category badges in rankings** ("2WD · Rookie") on Results
   and the PDFs: only the classes the current filter doesn't already imply
   (filtered to 2WD, a 2WD badge says nothing), and no column at all while

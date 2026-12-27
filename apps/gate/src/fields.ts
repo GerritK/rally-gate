@@ -19,10 +19,10 @@ const toggle = (initial: 'on' | 'off') =>
  * and messages are the page's (`fields.<NAME>` in its locales), which
  * `fields.spec.ts` checks every field here has.
  *
- * Accepting an arbitrary key name would therefore let anyone who can reach this
- * service set `NODE_OPTIONS`, `LD_PRELOAD` or `PATH` and run code as the
- * gate-agent user — the service has no authentication (see
- * docs/gate-config-ui.md "Access"), so the whitelist *is* the boundary. Never
+ * Accepting an arbitrary key name would therefore let anyone with a
+ * session set `NODE_OPTIONS`, `LD_PRELOAD` or `PATH` and run code as the
+ * gate-agent user — on the hotspot and right after power-on a session needs no
+ * pass (docs/auth.md "gate-config"), so the whitelist *is* the boundary. Never
  * widen this to "anything the form posted".
  */
 export const FIELDS = {

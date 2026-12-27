@@ -30,10 +30,17 @@ for arg in "$@"; do
 done
 
 REPO_URL="${REPO_URL:-https://github.com/GerritK/rally-gate.git}"
-INSTALL_DIR="${INSTALL_DIR:-$HOME/rally-gate}"
+# Not under $HOME: that is closed to other users, and the services run as their own.
+INSTALL_DIR="${INSTALL_DIR:-/opt/rally-gate}"
 BRANCH="${BRANCH:-}"
 # Set by the release job on the copy it attaches (.github/workflows/standalone.yml).
 RELEASE="${RELEASE:-}"
+# Both services run as this one. The installing user may do anything as root on
+# Raspberry Pi OS, which would make the few allowed commands below pointless.
+SERVICE_USER=rally-gate
+# The version docs/decoder-adapters.md was checked against; raise both together.
+OPENSTINT_VERSION=0.261117.0
+OPENSTINT_SHA256=49e56665690c332d0848c01365891d988138fc4041522ccf2e08329626369a11
 
 # ---------------------------------------------------------------------------
 # Output helpers. Colour and animation only on a real terminal (NO_COLOR
@@ -185,7 +192,7 @@ BOOT_CONFIG=/boot/firmware/config.txt
 # On a re-run (the documented way to update) the current settings become the
 # prompt defaults, so Enter-Enter-Enter keeps the gate as it is — including
 # whatever a marshal changed in the config UI since. Parsed, not sourced: the
-# file is writable by an unauthenticated service, and sourcing it would run it.
+# settings page writes the file, and sourcing it would run it as this user.
 if [ -r "$GATE_ENV" ]; then
   while IFS='=' read -r key value; do
     case "$key" in
@@ -265,9 +272,11 @@ note "When this gate can't find a known Wi-Fi, it opens its own network called"
 note "rally-gate-$GATE_HOSTNAME so you can still reach it with a phone."
 note "Use the same password on all your club's gates and write it on the box."
 ask HOTSPOT_PASSWORD "Wi-Fi password (at least 8 characters)" "${CUR_HOTSPOT_PASSWORD:-rally-gate}"
-while [ "${#HOTSPOT_PASSWORD}" -lt 8 ]; do
+# The rule in FIELDS (apps/gate/src/fields.ts). LC_ALL=C: ranges by byte, so an umlaut fails.
+valid_wifi_password() { local LC_ALL=C; [[ "$1" =~ ^[\ -~]{8,63}$ ]]; }
+until valid_wifi_password "$HOTSPOT_PASSWORD"; do
   HOTSPOT_PASSWORD=""
-  ask HOTSPOT_PASSWORD "Too short — please use at least 8 characters" "rally-gate"
+  ask HOTSPOT_PASSWORD "Use 8 to 63 characters, without umlauts or accents" "rally-gate"
 done
 
 title "4. Clock module"
@@ -309,20 +318,22 @@ run "Updating package lists" sudo apt-get update
 # there, and a `command -v` guard only adds a branch that is wrong on the one
 # image that matters.
 run "Installing git" sudo apt-get install -y git
-# gpiod: the light-barrier adapter reads its GPIO pin through gpiomon, and the
-# gpio group is what lets the unprivileged service open /dev/gpiochip*.
+id -u "$SERVICE_USER" >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
+# gpiod: the light-barrier adapter reads its GPIO pin through gpiomon.
 run "Installing sensor tools" sudo apt-get install -y gpiod
-getent group gpio >/dev/null && sudo usermod -aG gpio "$USER"
 # openstint: the transponder adapter spawns its openstint_rtlsdr itself, so the
 # package's own service is masked — two decoders can't share one SDR, and a
 # merely disabled one still gets started and crash-loops on port 5556. Upstream
-# only publishes arm64; plugdev opens the SDR, users writes /var/lib/openstint.
+# only publishes arm64. One checked file rather than upstream's apt source: that
+# is unsigned, and trusting it would let it replace any package on the gate.
+sudo rm -f /etc/apt/sources.list.d/openstint.list
 if [ "$(dpkg --print-architecture)" = arm64 ]; then
-  echo 'deb [trusted=yes arch=arm64] https://repo.lapbeeps.com/apt/ /' | sudo tee /etc/apt/sources.list.d/openstint.list >/dev/null
-  run "Adding the OpenStint source" sudo apt-get update
-  run "Installing OpenStint" sudo apt-get install -y openstint
+  OPENSTINT_DEB="$(mktemp -d)/openstint.deb"
+  run "Downloading OpenStint" curl -fsSL "https://repo.lapbeeps.com/apt/openstint_${OPENSTINT_VERSION}_arm64.deb" -o "$OPENSTINT_DEB"
+  run "Checking OpenStint" sh -c "echo '$OPENSTINT_SHA256  $OPENSTINT_DEB' | sha256sum -c -"
+  run "Installing OpenStint" sudo apt-get install -y --allow-downgrades "$OPENSTINT_DEB"
+  rm -rf "$(dirname "$OPENSTINT_DEB")"
   sudo systemctl mask --now openstint.service >/dev/null 2>&1 || true
-  sudo usermod -aG plugdev,users "$USER"
   # Our own rule rather than trusting the distro's: those may grant the SDR via
   # TAG+="uaccess" only, i.e. to the logged-in seat user, which leaves a system
   # service with usb_open error -3 (LIBUSB_ERROR_ACCESS). 0bda:2838 is the RTL-SDR
@@ -336,6 +347,11 @@ EOF
 else
   note "Not arm64: skipping OpenStint, ADAPTER=openstint won't run on this gate"
 fi
+# gpio: /dev/gpiochip*; plugdev: the SDR; users: OpenStint's /var/lib/openstint;
+# systemd-journal: the log on the settings page.
+for group in gpio plugdev users systemd-journal; do
+  if getent group "$group" >/dev/null; then sudo usermod -aG "$group" "$SERVICE_USER"; fi
+done
 
 step "Installing Node.js"
 if command -v node >/dev/null && [ "$(node -p "process.versions.node.split('.')[0]")" -ge 24 ]; then
@@ -347,6 +363,9 @@ else
 fi
 
 step "Downloading Rally Gate"
+# This user's, not the services': they run the code but can't change it.
+sudo mkdir -p "$INSTALL_DIR"
+sudo chown -R "$USER": "$INSTALL_DIR"
 if [ -d "$INSTALL_DIR/.git" ]; then
   # Not `pull`: it refuses on a rewritten upstream history or on a lockfile an
   # older installer's `npm install` left modified. Nobody edits this clone on
@@ -399,7 +418,7 @@ sudo mkdir -p /etc/rally-gate
 sudo mv /tmp/rally-gate.env "$GATE_ENV"
 # The directory, not just the file: gate-config saves by writing a temp file
 # beside gate.env and renaming it over, which needs write access to the dir.
-sudo chown -R "$USER": /etc/rally-gate
+sudo chown -R "$SERVICE_USER": /etc/rally-gate
 info "Settings saved to $GATE_ENV"
 
 step "Setting up background services"
@@ -421,7 +440,7 @@ RestartSec=5
 # breaks its rule. Restarting can't fix that, so the unit stays failed until
 # gate-config saves and starts it again; it also marks the field.
 RestartPreventExitStatus=3
-User=$USER
+User=$SERVICE_USER
 # Lets the openstint adapter run its decoder SCHED_FIFO (chrt) without root.
 LimitRTPRIO=70
 # /run/rally-gate-agent: the decoder's latest status, read by gate-config.
@@ -452,7 +471,8 @@ Type=simple
 WorkingDirectory=$INSTALL_DIR/apps/gate
 ExecStart=/usr/bin/node dist/gate-config/main.js
 Restart=always
-User=$USER
+RestartSec=5
+User=$SERVICE_USER
 # Port 80 only redirects to 57439 — it is what phones probe to detect a captive
 # portal. The capability lets a non-root service bind it, and nothing else.
 Environment=CAPTIVE_PORT=80
@@ -474,38 +494,38 @@ EOF
 # only recommends it, and without it the hotspot comes up but no phone gets an
 # address. -base is the bare binary; the `dnsmasq` package would add a
 # system-wide service fighting NetworkManager's for port 53.
-run "Installing emergency Wi-Fi support" sudo apt-get install -y dnsmasq-base
+# iw tells the watchdog whether a phone is on the hotspot.
+run "Installing emergency Wi-Fi support" sudo apt-get install -y dnsmasq-base iw
 sudo mkdir -p /etc/NetworkManager/dnsmasq-shared.d
 echo 'address=/#/10.42.0.1' | sudo tee /etc/NetworkManager/dnsmasq-shared.d/rally-gate-captive.conf >/dev/null
 
 # Networking goes through a wrapper rather than a sudoers rule for nmcli, whose
 # arguments vary and so would need a wildcard. That grant is effectively a root
-# shell on an unauthenticated service — `nmcli connection import type openvpn`
+# shell for whoever gets into the service — `nmcli connection import type openvpn`
 # runs that file's up-script as root — where this one fixes every argument but
 # the SSID and password. See the header of deploy/rally-gate-net.
 sudo install -m 0755 "$INSTALL_DIR/deploy/rally-gate-net" /usr/local/sbin/rally-gate-net
 
 # Status sounds from outside the agent: the hotspot watchdog (root) and the
-# settings page's power-off. runuser drops root first, since the code it runs
-# sits in a directory $USER can write to.
+# settings page's power-off, which runs as $SERVICE_USER already. No root needed.
 sudo tee /usr/local/bin/rally-gate-beep >/dev/null <<EOF
 #!/bin/sh
 if [ "\$(id -u)" = 0 ]; then
-  exec runuser -u $USER -- /usr/bin/node $INSTALL_DIR/apps/gate/dist/agent/beep-cli.js "\$@"
+  exec runuser -u $SERVICE_USER -- /usr/bin/node $INSTALL_DIR/apps/gate/dist/agent/beep-cli.js "\$@"
 fi
 exec /usr/bin/node $INSTALL_DIR/apps/gate/dist/agent/beep-cli.js "\$@"
 EOF
 sudo chmod 0755 /usr/local/bin/rally-gate-beep
 
-# Exact commands rather than a blanket rule: this service is reachable by
-# anyone on the rally network and has no authentication, so what it can do as
-# root is the boundary.
+# Exact commands rather than a blanket rule: on the hotspot and right after
+# power-on a session needs no pass, so what the services can do as root is the
+# boundary.
 sudo tee /etc/sudoers.d/rally-gate-config >/dev/null <<EOF
-$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart rally-gate-agent
-$USER ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
-$USER ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
-$USER ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
-$USER ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart rally-gate-agent
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/systemctl poweroff
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/chronyc reload sources
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/bin/chronyc refresh
+$SERVICE_USER ALL=(root) NOPASSWD: /usr/local/sbin/rally-gate-net
 EOF
 sudo chmod 0440 /etc/sudoers.d/rally-gate-config
 # A malformed sudoers file locks out sudo entirely, so check before trusting it.
@@ -534,10 +554,9 @@ sudo tee /etc/systemd/system/rally-gate-hotspot.timer >/dev/null <<'EOF'
 Description=rally-gate hotspot fallback check
 
 [Timer]
-# Long enough after boot for NetworkManager to associate and pick up a lease on
-# a slow access point; anything shorter raises the hotspot over a connection
-# that was about to succeed.
-OnBootSec=60s
+# How long a network may take to associate, or be gone, is counted in these
+# runs: RAISE_AFTER_CHECKS in rally-gate-net.
+OnBootSec=30s
 OnUnitActiveSec=30s
 AccuracySec=5s
 
@@ -661,7 +680,7 @@ row "Settings page" "${C_BOLD}http://$GATE_HOSTNAME.local:57439${C_RESET}"
 note "                   Change the gate's settings there — no need to re-run this."
 if command -v nmcli >/dev/null; then
   row "Emergency Wi-Fi" "rally-gate-$GATE_HOSTNAME  /  $HOTSPOT_PASSWORD"
-  note "                   Appears within a minute when no known Wi-Fi is around."
+  note "                   Appears within two minutes when no known Wi-Fi is around."
 fi
 echo
 note "For technicians:"

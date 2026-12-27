@@ -99,7 +99,8 @@ power-off come from `rally-gate-beep`, a process of their own.
 | long short long | Decoder failed to run; systemd restarts, so it repeats until fixed. Pi only. |
 | short long | Shutting down from the settings page. Pi only. |
 
-No *ready* after power on means one of those three is missing. A server never
+No *ready* after power on means one of those three is missing; the `simulated`
+default of a fresh gate counts as no decoder. A server never
 reached is not announced as lost; the missing *ready* is the sign. An unreadable
 clock is not a warning, as on the dashboard. `BUZZER_STATUS=off` (gate-config)
 mutes all but power on and passings. The signals and their timing are
@@ -173,8 +174,7 @@ and upstream may append more, so only a minimum length is checked.
 - **A car parked on the loop is timed when it drives off** (since `v261117`):
   a signal level for over 1s counts as parked, and the passing is the
   departure, not the middle of the stay. Automatic, no option. Older versions
-  report the middle. The installer takes the newest package each time it
-  runs; `apt-cache policy openstint` on the gate shows installed and available.
+  report the middle; `dpkg -l openstint` on the gate shows the installed one.
 - A passing is reported **~250ms after the car leaves the loop**. A timestamp
   lagging receipt by more than 5s, or ahead of it, falls back to receipt time
   with a warning (decoder without `-t`, or a stepped clock).
@@ -189,14 +189,17 @@ and upstream may append more, so only a minimum length is checked.
 - If the decoder exits, gate-agent exits, like `gpiomon` for the beam.
 - The once-a-second status line `S <timestamp> <noise_power> <dc_offset>
   <frames_received> <frames_processed> …` stays out of the journal: the
-  latest one goes to `$RUNTIME_DIRECTORY/openstint-status` (tmpfs) for the
+  latest one goes to `/run/rally-gate-agent/openstint-status` (tmpfs) for the
   gate-config page. `frames_received` stuck at 0 with a powered transponder
   on the loop, and a `noise_power` that doesn't rise when the antenna socket
   is touched, means the SDR's HF input isn't connected — a fake stick.
 
-The installer adds upstream's apt repo (arm64 only), installs `openstint`, and
-**masks the package's own `openstint.service`** — two decoders can't share
-one SDR. The gate user joins `plugdev` (SDR) and `users` (`/var/lib/openstint`).
+The installer downloads one pinned `openstint` package from upstream's apt
+repo (arm64 only) and checks its SHA-256, both at the top of
+`install-gate-pi.sh`; for a newer one, check the source as above and raise them
+together. Not the repo itself: it is unsigned, and an apt source trusted
+blindly may replace any package on the gate. The installer also **masks the package's own `openstint.service`** — two decoders can't share
+one SDR. The `rally-gate` user joins `plugdev` (SDR) and `users` (`/var/lib/openstint`).
 
 | Setting | Default | |
 |---|---|---|
