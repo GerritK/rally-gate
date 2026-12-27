@@ -5,11 +5,12 @@ export const CONFIG_PATH =
   process.env.GATE_CONFIG_FILE ?? '/etc/rally-gate/gate.env';
 
 /**
- * The agent's systemd `RuntimeDirectory=`, which gate-config reads. Off a Pi
+ * The agent's systemd `RuntimeDirectory=`, which gate-config reads: not
+ * `$RUNTIME_DIRECTORY`, since that is gate-config's own one there. Off a Pi
  * systemd gives the agent none, so the agent writes nothing there.
  */
 const AGENT_RUNTIME_DIR =
-  process.env.RUNTIME_DIRECTORY ?? '/run/rally-gate-agent';
+  process.env.AGENT_RUNTIME_DIR ?? '/run/rally-gate-agent';
 
 /** OpenStint's latest status line. */
 export const DECODER_STATUS_FILE =
