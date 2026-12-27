@@ -148,6 +148,17 @@ describe('GatesService.clockCorrectionMsFor', () => {
     expect(service.clockCorrectionMsFor(gateWith(40))).toBe(0);
   });
 
+  it('leaves a gate in NTP sync alone when its heartbeat was delivered late', () => {
+    const { service } = makeService({});
+    const gate = (ntpSynced: boolean, ntpOffsetMs?: number) =>
+      ({ id: 'GATE1', clockOffsetMs: 15_000, ntpSynced, ntpOffsetMs }) as never;
+
+    expect(service.clockCorrectionMsFor(gate(true, 0.4))).toBe(0);
+    expect(service.clockCorrectionMsFor(gate(false))).toBe(15_000);
+    // "Synchronised", but still slewing away a large error.
+    expect(service.clockCorrectionMsFor(gate(true, 5_000))).toBe(15_000);
+  });
+
   it('never corrects a gate that has no measurement yet', () => {
     const { service } = makeService({});
 

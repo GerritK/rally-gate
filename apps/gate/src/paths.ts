@@ -29,3 +29,6 @@ export const SERVER_REACHED_FILE = join(AGENT_RUNTIME_DIR, 'server-reached');
  */
 export const GATE_KEY_PATH =
   process.env.GATE_KEY_FILE ?? join(dirname(CONFIG_PATH), 'gate.key');
+
+/** Detections the server hasn't acknowledged yet, one file each. */
+export const OUTBOX_DIR = join(dirname(CONFIG_PATH), 'outbox');

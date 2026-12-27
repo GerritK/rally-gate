@@ -659,8 +659,8 @@ describe('EventsService detections from a previous event', () => {
     expect(saved).toHaveLength(0);
   });
 
-  it('stores an old detection whose time of day was unknown', async () => {
-    const { service, saved } = makeService({});
+  it('stores an old detection whose time of day was unknown, but times nothing by it', async () => {
+    const { service, saved, startRun } = makeService({});
 
     await service.handleMqttMessage(
       detection({
@@ -670,6 +670,7 @@ describe('EventsService detections from a previous event', () => {
     );
 
     expect(saved.at(-1)).toMatchObject({ eventId: 'e1', processed: true });
+    expect(startRun).not.toHaveBeenCalled();
   });
 
   it('judges age after the clock correction', async () => {

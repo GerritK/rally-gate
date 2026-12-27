@@ -8,7 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
 import {
   ApiErrorCode,
-  CLOCK_CORRECTION_THRESHOLD_MS,
+  clockCorrectionMs,
   DETECTION_TOPIC_PREFIX,
   GATE_ID_PATTERN,
   gateConfigUrl,
@@ -199,16 +199,10 @@ export class GatesService {
 
   /**
    * How much to add to this gate's timestamps to bring them onto server
-   * time. Zero unless the measured offset clears the threshold — see
-   * `CLOCK_CORRECTION_THRESHOLD_MS` for why a deadband rather than
-   * always correcting.
+   * time, see `clockCorrectionMs`.
    */
   clockCorrectionMsFor(gate: Gate): number {
-    const offsetMs = gate.clockOffsetMs;
-    if (!offsetMs) {
-      return 0;
-    }
-    return Math.abs(offsetMs) >= CLOCK_CORRECTION_THRESHOLD_MS ? offsetMs : 0;
+    return clockCorrectionMs(gate);
   }
 
   /**

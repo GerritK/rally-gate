@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const SEVERITY = ['timing-idle', 'success', 'warning', 'error'];
 const hasNtp = computed(() => props.gate.ntpSynced != null);
-const offsetColor = computed(() => clockOffsetColor(props.gate.clockOffsetMs));
+const offsetColor = computed(() => clockOffsetColor(props.gate));
 const worstColor = computed(() => {
   if (!hasNtp.value) return offsetColor.value;
   const ntp = ntpOffsetColor(props.gate);
@@ -43,14 +43,12 @@ const verdict = computed(() => VERDICT[worstColor.value]);
         size="small"
         class="rg-timing"
         :color="combined ? worstColor : offsetColor"
-        :prepend-icon="
-          combined ? verdict.icon : clockLagIcon(gate.clockOffsetMs)
-        "
+        :prepend-icon="combined ? verdict.icon : clockLagIcon(gate)"
       >
         {{ combined ? $t(verdict.key) : formatClockLag(gate.clockOffsetMs) }}
       </v-chip>
     </template>
-    <div>{{ clockOffsetHint(gate.clockOffsetMs) }}</div>
+    <div>{{ clockOffsetHint(gate) }}</div>
     <div v-if="combined && hasNtp" class="mt-1">
       {{
         gate.ntpSynced

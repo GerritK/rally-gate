@@ -8,21 +8,36 @@ import {
 } from '@rally-gate/shared';
 import mqtt, { ErrorWithReasonCode, MqttClient } from 'mqtt';
 import { ulid } from 'ulid';
-import { GATE_KEY_PATH } from '../paths';
+import { GATE_KEY_PATH, OUTBOX_DIR } from '../paths';
 import { config } from './config';
 import { gatePassword, loadGateKey } from './gate-key';
 import { log } from './log';
+import { CLOCK_STEP_MS, Outbox, readClock, resolveDetection } from './outbox';
+
+/** From a heartbeat to the detections behind it: the server must have stored
+ *  the gate's clock offset before it times them. */
+const AFTER_HEARTBEAT_MS = 1000;
 
 /** The gate's MQTT link to rally-server: heartbeats and detections out. */
 export class Uplink {
   private readonly client: MqttClient;
+  private readonly outbox = new Outbox(OUTBOX_DIR, config.gateId);
+  /** Published and not acknowledged; mqtt.js resends these on a reconnect. */
+  private readonly inFlight = new Set<string>();
+  /** Held until the server has a heartbeat with the clock as it is now. */
+  private held = true;
+  private release?: NodeJS.Timeout;
+  private synced = false;
+  /** Wall minus monotonic clock at the last heartbeat: moves on a step. */
+  private clockBaseMs = NaN;
+  private heartbeatDue: () => void = () => undefined;
 
   /**
    * `clientId`/`clean` are load-bearing, not boilerplate. Detections are
-   * published at QoS 1 (see `publishDetection`), and mqtt.js only replays
-   * in-flight QoS>0 messages across a reconnect when the session is persistent
-   * — with the default `clean: true` it discards its outgoing store instead,
-   * so a drop mid-publish loses the detection silently.
+   * published at QoS 1 (see `flush`), and mqtt.js only replays in-flight
+   * QoS>0 messages across a reconnect when the session is persistent — with
+   * the default `clean: true` it discards its outgoing store instead, and the
+   * detection would wait in the outbox until the agent restarts.
    *
    * Using GATE_ID as the client id also makes a duplicated GATE_ID visible:
    * MQTT kicks the older connection when a second client claims the same id,
@@ -39,6 +54,8 @@ export class Uplink {
     this.client = mqtt.connect(`mqtt://${config.mqttHost}:${config.mqttPort}`, {
       clientId: config.gateId,
       clean: false,
+      // Notices a dead Wi-Fi link within about 20 s, not mqtt.js's 90.
+      keepalive: 15,
       queueQoSZero: false,
       username: config.gateId,
       password: gatePassword(key, config.gateId, false),
@@ -53,7 +70,9 @@ export class Uplink {
     this.client.on('connect', () => {
       sendKey = false;
       this.client.options.reconnectPeriod = 1000;
+      this.heartbeatDue();
     });
+    this.client.on('close', () => this.hold());
     this.client.on('error', (err) => {
       // 4: pairing is open and the server doesn't know this key yet.
       if (err instanceof ErrorWithReasonCode) {
@@ -77,6 +96,19 @@ export class Uplink {
     });
   }
 
+  /** A heartbeat is needed now: on every connect, and before a detection
+   *  goes out on a clock that was set since the last one. */
+  onHeartbeatDue(listener: () => void): void {
+    this.heartbeatDue = listener;
+  }
+
+  /** Refused, e.g. since this gate's clock is too far off for its token. */
+  onRefused(listener: () => void): void {
+    this.client.on('error', (err) => {
+      if (err instanceof ErrorWithReasonCode && err.code !== 4) listener();
+    });
+  }
+
   /** Every (re)connect, including the first. */
   onConnect(listener: () => void): void {
     this.client.on('connect', () => {
@@ -91,6 +123,9 @@ export class Uplink {
   }
 
   publishHeartbeat(chrony?: ChronyState): void {
+    // Unreadable counts as synced, as on the dashboard: no claim it isn't.
+    this.synced = chrony?.ntpSynced !== false;
+    if (!this.client.connected) return;
     // Deliberately QoS 0: a heartbeat is a liveness ping that repeats every
     // HEARTBEAT_INTERVAL_MS, so a missed one is self-healing and queueing it
     // for redelivery would only report staleness as freshness.
@@ -107,6 +142,13 @@ export class Uplink {
       heartbeatTopicFor(config.gateId),
       JSON.stringify(heartbeat),
     );
+    const { wallMs, monoMs } = readClock();
+    this.clockBaseMs = wallMs - monoMs;
+    this.release ??= setTimeout(() => {
+      this.release = undefined;
+      this.held = false;
+      this.flush();
+    }, AFTER_HEARTBEAT_MS);
   }
 
   publishDetection(
@@ -122,22 +164,55 @@ export class Uplink {
       source: config.adapter,
       metadata,
     };
-    // QoS 1: a lost detection is a driver with no time, and at-least-once is
-    // safe because the server pipeline is idempotent — DetectionEventRecord is
-    // keyed on the gate-generated `eventId`, and startRun/finishRun/recordSplit
-    // all ignore repeats (stage-runs.service.ts).
-    //
-    // ponytail: in-memory retry only — a systemd restart still drops whatever
-    // wasn't acked yet. Add a disk-backed mqtt.js outgoingStore if gates turn
-    // out to lose detections across crashes in the field.
-    this.client.publish(
-      detectionTopicFor(config.gateId),
-      JSON.stringify(event),
-      { qos: 1 },
-    );
+    const now = readClock();
+    this.outbox.add({
+      event,
+      monoMs: now.monoMs - (now.wallMs - timestamp.getTime()),
+      bootId: now.bootId,
+      synced: this.synced,
+    });
     log.info(
-      `published detection ${transponderId ? `for transponder ${transponderId}` : 'without transponder'} at ${event.timestampGate}`,
+      `detection ${transponderId ? `for transponder ${transponderId}` : 'without transponder'} at ${event.timestampGate}`,
     );
+    if (
+      !this.held &&
+      Math.abs(now.wallMs - now.monoMs - this.clockBaseMs) >= CLOCK_STEP_MS
+    ) {
+      this.hold();
+      this.heartbeatDue();
+    }
+    this.flush();
+  }
+
+  private hold(): void {
+    this.held = true;
+    clearTimeout(this.release);
+    this.release = undefined;
+  }
+
+  /**
+   * QoS 1: a lost detection is a driver with no time, and at-least-once is
+   * safe because the server pipeline is idempotent — DetectionEventRecord is
+   * keyed on the gate-generated `eventId`, and startRun/finishRun/recordSplit
+   * all ignore repeats (stage-runs.service.ts).
+   */
+  private flush(): void {
+    if (this.held || !this.client.connected) return;
+    const now = readClock();
+    for (const stored of this.outbox.all()) {
+      const { eventId } = stored.event;
+      if (this.inFlight.has(eventId)) continue;
+      this.inFlight.add(eventId);
+      this.client.publish(
+        detectionTopicFor(config.gateId),
+        JSON.stringify(resolveDetection(stored, now)),
+        { qos: 1 },
+        (err) => {
+          this.inFlight.delete(eventId);
+          if (!err) this.outbox.remove(eventId);
+        },
+      );
+    }
   }
 
   end(): void {

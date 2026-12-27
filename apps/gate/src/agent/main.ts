@@ -43,9 +43,21 @@ const sendHeartbeat = () =>
     state.clock = sync?.ntpSynced === false ? 'bad' : 'ok';
     uplink.publishHeartbeat(sync);
   });
+uplink.onHeartbeatDue(sendHeartbeat);
+// Before the first connect: whether the clock is set decides what a passing's
+// time is worth after a reboot.
+sendHeartbeat();
+// A clock too far off is refused at login, and chrony gave up on a server that
+// wasn't there at boot: without this the gate would stay locked out. Retried
+// every 5 s, so throttled, and on the clock that doesn't jump.
+let refreshedAt = -Infinity;
+uplink.onRefused(() => {
+  if (performance.now() - refreshedAt < 30_000) return;
+  refreshedAt = performance.now();
+  refreshTimeSource();
+});
 uplink.onConnect(() => {
   state.connected = true;
-  sendHeartbeat();
   refreshTimeSource();
   if (process.env.RUNTIME_DIRECTORY) {
     try {
