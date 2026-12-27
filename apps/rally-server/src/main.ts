@@ -29,7 +29,9 @@ const WEB_DIST = join(__dirname, '..', '..', 'web', 'dist');
 async function bootstrap() {
   // Before any port is bound: the reservation it makes is refused for a port
   // in use. Waits on the UAC prompt only on the first start, never fails.
-  await ensureWindowsFirewall();
+  // Not on a version's trial (start.js): waiting for a click could fail it, and
+  // opening an event starts the server again anyway.
+  if (!process.env.RALLY_GATE_TRIAL) await ensureWindowsFirewall();
   // A restart straight into an event this version can't open ends in the
   // lobby, which says why: exiting would leave no dashboard to say it.
   const notOpened = startsInLobby() ? null : await prepareCurrentEvent();

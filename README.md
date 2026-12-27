@@ -13,9 +13,9 @@ the rally's own closed Wi-Fi.
 > **Status: alpha.** Timing works end to end with simulated gates, with a
 > light barrier on a gate's GPIO pin and with RC transponders on a loop
 > (see [What works today](#what-works-today)). Breaking changes can come with
-> any release, including event files an older version wrote: finish an event
-> on the version you started it with. Don't time a real event without a paper
-> backup.
+> any release: an event is copied before a newer version opens it, and an older
+> version doesn't open it afterwards. Update between rallies, not during one.
+> Don't time a real event without a paper backup.
 
 ![Live timing: who's up next, who's on stage, and every time as it comes in](docs/images/live.png)
 

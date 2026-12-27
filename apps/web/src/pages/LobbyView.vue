@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ApiErrorCode } from '@rally-gate/shared';
+import { ApiErrorCode, type UpdateState } from '@rally-gate/shared';
 import { onMounted, onUnmounted, ref } from 'vue';
 import { session } from '../api/auth';
 import { ApiError } from '../api/client';
@@ -10,17 +10,21 @@ import {
   switchEvent,
   type EventInfo,
 } from '../api/event';
+import { fetchUpdateState } from '../api/update';
+import { serverVersion } from '../api/version';
 import EventSwitchOverlay from '../components/EventSwitchOverlay.vue';
 import EventTable from '../components/EventTable.vue';
 import ImportEventButton from '../components/ImportEventButton.vue';
 import NewEventDialog from '../components/NewEventDialog.vue';
-import { eventName } from '../format';
+import UpdateCard from '../components/UpdateCard.vue';
+import { eventName, versionName } from '../format';
 
 /**
  * The standalone package's first start, before any event is open: the
  * organiser picks one, everyone else waits here until it is open.
  */
 const info = ref<EventInfo | null>(null);
+const updateState = ref<UpdateState | null>(null);
 const newDialog = ref(false);
 let poll: ReturnType<typeof setInterval> | undefined;
 
@@ -51,7 +55,10 @@ onMounted(() => {
   if (session.value?.role) {
     window.addEventListener('focus', onFocus);
     poll = setInterval(onFocus, 5000);
-    return load();
+    return Promise.all([
+      load(),
+      fetchUpdateState().then((state) => (updateState.value = state)),
+    ]);
   }
   poll = setInterval(() => void checkOpen(), 3000);
 });
@@ -91,6 +98,18 @@ onUnmounted(() => {
       </v-card-item>
       <v-card-text>
         <v-alert
+          v-if="updateState?.notStarted"
+          type="error"
+          variant="tonal"
+          class="mb-4"
+          :text="
+            $t('update.notStarted', {
+              version: versionName(updateState.notStarted),
+              running: versionName(serverVersion),
+            })
+          "
+        />
+        <v-alert
           v-if="info.notOpened"
           type="error"
           variant="tonal"
@@ -119,6 +138,9 @@ onUnmounted(() => {
         @deleted="load"
       />
     </v-card>
+
+    <!-- Last, because GitHub answers late: nothing above may move then. -->
+    <UpdateCard v-if="updateState" v-model="updateState" />
   </div>
 
   <NewEventDialog
@@ -130,6 +152,9 @@ onUnmounted(() => {
 
 <style scoped>
 .rg-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   max-width: 960px;
   margin-inline: auto;
 }

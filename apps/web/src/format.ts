@@ -307,6 +307,11 @@ export function eventName(file: string): string {
   return file.replace(/\.rallygate$/, '');
 }
 
+/** `v0.5.0` as the file names and guides write it: `0.5.0`. */
+export function versionName(version: string): string {
+  return version.replace(/^v/, '');
+}
+
 /** `1:30` or `90` as whole seconds, as penalties are given; null otherwise. */
 export function parseWholeSeconds(text: string): number | null {
   const ms = parseStageDuration(text);

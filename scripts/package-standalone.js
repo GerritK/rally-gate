@@ -34,6 +34,7 @@ const name = `rally-gate-${version}-${platform}-${process.arch}`;
 const outDir = join(root, 'dist-standalone');
 const pkg = join(outDir, name);
 const app = join(pkg, 'app');
+const launcherSource = join(root, 'deploy/standalone/start.js');
 
 async function main() {
   for (const dir of [
@@ -49,29 +50,11 @@ async function main() {
 
   // One file instead of ~17k in node_modules. Bundles the tsc output, not the
   // TS source, so Nest's decorator metadata is already emitted.
-  const { build } = await import('rolldown');
-  await build({
-    input: join(root, 'apps/rally-server/dist/main.js'),
-    platform: 'node',
-    external: ['better-sqlite3'],
-    // Nest and TypeORM require their optional packages (microservices,
-    // other DB drivers) inside try/catch; left unresolved they stay plain
-    // requires that are never reached.
-    onLog(level, log, handler) {
-      if (log.code !== 'UNRESOLVED_IMPORT') handler(level, log);
-    },
-    output: {
-      format: 'cjs',
-      // main.ts finds the dashboard at ../../web/dist, as in the repo.
-      file: join(app, 'rally-server/dist/main.js'),
-      // TypeORM names tables after entity classes; a bundler renaming one to
-      // dodge a collision would silently point it at a new, empty table.
-      // Never minify for the same reason.
-      keepNames: true,
-      // Nest loads its optional packages with import(); keep it one file.
-      codeSplitting: false,
-    },
-  });
+  await bundle(
+    join(root, 'apps/rally-server/dist/main.js'),
+    // main.ts finds the dashboard at ../../web/dist, as in the repo.
+    join(app, 'rally-server/dist/main.js'),
+  );
 
   // Only the runtime part of better-sqlite3: where npm compiled it from
   // source, the package also holds ~60MB of sources and objects.
@@ -109,7 +92,7 @@ async function main() {
   if (windows) {
     await buildExe(join(pkg, 'Rally Gate.exe'));
   } else {
-    cpSync(join(root, 'deploy/standalone/start.js'), join(app, 'start.js'));
+    await bundle(launcherSource, join(app, 'start.js'));
     cpSync(process.execPath, join(app, 'node'));
     const launcher = join(
       pkg,
@@ -137,11 +120,37 @@ async function main() {
   console.log(`Packaged ${pkg}`);
 }
 
+async function bundle(input, file) {
+  const { build } = await import('rolldown');
+  await build({
+    input,
+    platform: 'node',
+    external: ['better-sqlite3'],
+    // Nest and TypeORM require their optional packages (microservices,
+    // other DB drivers) inside try/catch; left unresolved they stay plain
+    // requires that are never reached.
+    onLog(level, log, handler) {
+      if (log.code !== 'UNRESOLVED_IMPORT') handler(level, log);
+    },
+    output: {
+      format: 'cjs',
+      file,
+      // TypeORM names tables after entity classes; a bundler renaming one to
+      // dodge a collision would silently point it at a new, empty table.
+      // Never minify for the same reason.
+      keepNames: true,
+      // Nest loads its optional packages with import(); keep it one file.
+      codeSplitting: false,
+    },
+  });
+}
+
 function copyGateFiles() {
   const gates = join(root, 'dist-gates');
   const manifestPath = join(gates, RELEASE_MANIFEST_NAME);
   const signaturePath = join(gates, RELEASE_SIGNATURE_NAME);
-  if (!isReleaseVersion(VERSION) && !existsSync(manifestPath)) {
+  const released = process.env.GITHUB_REF?.startsWith('refs/tags/v');
+  if (!released && !existsSync(manifestPath)) {
     console.warn('No dist-gates/release.json: packaging without gate files');
     return;
   }
@@ -170,10 +179,12 @@ function copyGateFiles() {
 async function buildExe(exe) {
   const config = join(outDir, 'sea-config.json');
   const blob = join(outDir, 'sea.blob');
+  const main = join(outDir, 'start.js');
+  await bundle(launcherSource, main);
   writeFileSync(
     config,
     JSON.stringify({
-      main: join(root, 'deploy/standalone/start.js'),
+      main,
       output: blob,
       disableExperimentalSEAWarning: true,
     }),
@@ -196,6 +207,7 @@ async function buildExe(exe) {
   });
   rmSync(config);
   rmSync(blob);
+  rmSync(main);
 }
 
 main().catch((err) => {

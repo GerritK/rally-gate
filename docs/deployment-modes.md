@@ -38,9 +38,9 @@ binary). The top level holds only the launcher, everything else is in `app/`:
 rally-server bundled into one `main.js` by rolldown, better-sqlite3 beside it
 as the only `node_modules` entry (a native addon can't be bundled), and the
 built dashboard. On Windows the launcher is a Node single executable (SEA): a
-copy of node with `start.js` baked in and our icon and name set by rcedit, so
-Explorer and Task Manager show "Rally Gate" instead of a batch file or
-node.exe. It runs the server as a second process of itself and loads it from
+copy of node with `start.js` baked in (bundled too, with this package's
+version) and our icon and name set by rcedit, so Explorer and Task Manager show
+"Rally Gate" instead of a batch file or node.exe. It runs the server as a second process of itself and loads it from
 `app/` on disk, which is why the native addon needs no embedding. macOS and
 Linux keep a shell script beside `app/node`. The bundle is built from the tsc
 output so decorator metadata survives, and with `keepNames` and no minification,
@@ -51,6 +51,57 @@ dashboard in the browser. The console shows only the dashboard URL, the event
 file, warnings and errors (`LOG_LEVEL=warn`; unset it for the full Nest log).
 Event files live in `~/Documents/Rally Gate/` (`EVENTS_DIR` overrides the
 folder); `DB_PATH` pins one file and turns switching off — see below.
+
+### Updating
+
+The lobby installs a newer release with one click and goes back to the version
+before it. `modules/updates` in rally-server fetches and unpacks,
+`deploy/standalone/start.js` (the launcher) picks the version and checks that it
+runs. The concept, with the gates' side, is `updates.md`.
+
+**The program the user started is never replaced**: a running exe can't be, and
+shortcuts point to it. Newer versions go into a folder per user, not under
+`Documents`, which OneDrive often syncs:
+
+```
+%LOCALAPPDATA%\Rally Gate\       macOS: ~/Library/Application Support/Rally Gate
+  versions\0.5.0\                Linux: ~/.local/share/rally-gate
+  current.json
+```
+
+- **Asking:** only when an organiser opens the lobby, with 5 s for everything.
+  No answer, no newer release, no valid signature or no package for this system
+  all mean that the page says nothing. A development build never asks.
+- **Installing:** the package is downloaded into memory and checked against the
+  signed `release.json` before a byte reaches the disk, unpacked with the OS's
+  own tool into `versions/<version>.partial`, renamed once complete. Then
+  `current.json` is replaced in one step and the server exits with 75.
+- **The accepted keys and the release address are constants**
+  (`release-signature.ts`, `release-address.ts`). No setting or environment variable changes them.
+- **`current.json`** is `{ version, previous, restore }`. `previous` is what
+  "Back to" offers. `restore` is there only while `version` hasn't proved
+  itself, and holds the content to put back.
+- **The trial:** the launcher starts such a version in the lobby, so no event is
+  open, and waits 60 s for `/api/version` to report it. Then it drops `restore`
+  and removes every version but this one and the previous. Otherwise it puts
+  `restore` back and starts that version in the lobby, which says so
+  (`RALLY_GATE_NOT_STARTED`). A power cut in between repeats the trial. A version
+  is not blamed while another program holds the port.
+- **The launcher runs the newer of its own version and `current.json`**, so a
+  package downloaded by hand wins. A damaged `current.json` or version folder
+  counts as none. A version that worked before and doesn't start any more is
+  passed over for this start only, and Update installs it again.
+- **Back** is the same switch, with the same trial. The version left is
+  removed, so the way forward again is Update.
+- **`minLauncher`** in `release.json` newer than the launcher: the lobby links to
+  the release instead of offering Update.
+
+A launcher stays in use for many versions. What it shares with them is therefore
+fixed: exit code 75, `current.json`, `LOBBY`, the `RALLY_GATE_*` variables,
+`/api/version` and the paths inside a package.
+
+`node scripts/test-update.js` goes through all of it with a real package,
+throwaway keys and a local stand-in for GitHub. CI runs it on every release.
 
 Nothing is code-signed: Windows SmartScreen and macOS Gatekeeper warn on
 first start (macOS: right-click → Open). No Intel Mac build.
@@ -98,8 +149,10 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   with Download and Import, not by hand in the folder.
 - **The lobby: starting the package asks which event.** `start.js` passes
   `LOBBY=1` to its first start of the server only, which then boots
-  `LobbyModule` instead of `AppModule`: the dashboard and `/api/event`, no
-  database, no MQTT broker, no SNTP. The start page offers **Continue with**
+  `LobbyModule` instead of `AppModule`: the dashboard, `/api/event` and `/api/update`, no
+  database, no MQTT broker, no SNTP. Never with `NO_SCREEN=1`, a machine without
+  a screen: it goes straight back into its event, and gets the lobby only while
+  the folder is empty. The start page offers updates ("Updating"), **Continue with**
   the event `current.json` names, the folder's events (open, download,
   delete), **New event** and **Import**; picking one is the usual switch (below). Only
   the organiser gets it (this computer's browser, or the organiser password

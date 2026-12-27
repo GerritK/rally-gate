@@ -22,7 +22,7 @@ Changes are the organiser's unless `@Requires` on the route names a
 `auth.md`). `PATCH /entries/:id` checks the change itself: other fields need
 `editEntry`, a status change what that step needs (`entryStatusPermission`).
 In the lobby (standalone, no event open yet) only `/version`, `/time`, the
-login routes and `/event` exist, `/event` for the organiser only; everyone
+login routes, `/event` and `/update` exist, the last two for the organiser only; everyone
 else gets 503 `noEventOpen`, and `/auth/session` answers `lobby: true`.
 
 Any login may read, except the invitation and device lists and
@@ -90,6 +90,9 @@ the public page reads: `/auth/session`, `/version`, `/time`, GET
 | `/event/:file/download` | GET | the event file as an attachment, a consistent copy through SQLite's backup (the open event too); organiser only (`@Private`) |
 | `/event/import` | POST `?file=<name>&replace=true`, body the file (`application/octet-stream`) | `{ file }`: placed in the folder, not opened. 413 `importTooLarge` over 100 MB, 400 `importNotAnEvent` unless a Rally Gate SQLite file, 409 `eventFileExists` without `replace`, 409 `eventNeedsNewerVersion` / `eventNeedsNewerVersionOrCopy` for a file a newer version had, 409 `eventIsOpen` for the open event — see `deployment-modes.md` |
 | `/event/known-gates` | GET, `/:id` DELETE | gates this computer remembers across events (standalone only); DELETE forgets one, the open event keeps it |
+| `/update` | GET, POST | in the lobby only, organiser only, GET too. GET: `UpdateState`: `progress` (`download`, `unpack`, `restart`), the last `error`, `notStarted` (the version that should run but didn't start), `previous` with the events it can't open any more. POST installs the release `/update/available` last answered with and restarts into it (202, then poll GET until `progress` is null again); 409 `updateWhileRunning` while the event a restart would open is running, 409 `updateNotAvailable` without such a release. `error` is `updateDownloadFailed`, `updateNotGenuine` or `updateInstallFailed` — see `deployment-modes.md` "Updating" |
+| `/update/available` | GET | `{ update }`: the latest release on GitHub when it is newer, signed and has a package for this system: `version`, `changes`, `url`, `launcherTooOld` (only a download by hand helps). Null otherwise, also after 5 s without an answer |
+| `/update/back` | POST | restarts into `previous`; 409 `updateNotAvailable` when there is none |
 | `/settings/:key` | GET, PUT | `notionalPenaltyMs`, `startOrderGrouping`/`startOrderKey`/`startOrderDirection` (enums in `packages/shared/src/start-order.ts`; an unknown value reads as the default), `countdownMs`, `jumpStartToleranceMs` (locked once the rally runs), `minStartGapMs`, `jumpStartPenaltyTypeId` (empty: only mark) |
 
 Every mutating endpoint binds a DTO class, and unknown fields are a 400 — see

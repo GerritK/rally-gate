@@ -99,6 +99,14 @@ export enum ApiErrorCode {
   INVITATION_NOT_FOUND = 'invitationNotFound',
   DEVICE_NOT_FOUND = 'deviceNotFound',
   FOREIGN_ORIGIN = 'foreignOrigin',
+  /** `params.file`: the event the lobby would continue with. */
+  UPDATE_WHILE_RUNNING = 'updateWhileRunning',
+  UPDATE_NOT_AVAILABLE = 'updateNotAvailable',
+  UPDATE_DOWNLOAD_FAILED = 'updateDownloadFailed',
+  /** The file doesn't match the signed `release.json`. */
+  UPDATE_NOT_GENUINE = 'updateNotGenuine',
+  /** `params.reason`: unpacking or writing to disk. */
+  UPDATE_INSTALL_FAILED = 'updateInstallFailed',
 }
 
 /**
