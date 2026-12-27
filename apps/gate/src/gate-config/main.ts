@@ -142,6 +142,15 @@ app.put('/api/config', async (req, res) => {
     }
   }
 
+  // A page opened while locked never got it, so it can only send it empty.
+  const { HOTSPOT_PASSWORD } = readConfig();
+  if (
+    !config.HOTSPOT_PASSWORD &&
+    !validate({ HOTSPOT_PASSWORD }).HOTSPOT_PASSWORD
+  ) {
+    config.HOTSPOT_PASSWORD = HOTSPOT_PASSWORD;
+  }
+
   try {
     writeConfig(config);
   } catch (err) {
