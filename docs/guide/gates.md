@@ -67,15 +67,17 @@ emergency Wi-Fi, where the page is always open.
 
 ## Getting a gate onto the rally Wi-Fi
 
-A gate that finds no Wi-Fi it knows opens its **own emergency Wi-Fi** after
-about a minute: `rally-gate-<name>`, password `rally-gate` (or what you chose).
+A gate that finds no Wi-Fi it knows opens its **own emergency Wi-Fi** within
+two minutes: `rally-gate-<name>`, password `rally-gate` (or what you chose).
 
 1. Join that Wi-Fi with a phone. The settings page opens by itself.
 2. Under **Network**, pick the rally Wi-Fi, type its password, **Join**.
 3. The emergency Wi-Fi disappears; the gate is on the rally network.
 
 The gate remembers the network. At the next event with the same router it
-just connects.
+just connects. If it opened its emergency Wi-Fi because the router was off or
+too far away, it goes back by itself a few minutes after the router returns,
+as long as no phone is on the emergency Wi-Fi.
 
 ## Pairing: telling the server a gate is yours
 
