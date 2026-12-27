@@ -64,7 +64,7 @@
   "fields": {
     "GATE_ID": {
       "label": "Gate-ID",
-      "message": "Nur Buchstaben, Ziffern, Unterstrich und Bindestrich (max. 64).",
+      "message": "Nur Großbuchstaben ohne Umlaute, Ziffern und Unterstrich (max. 32).",
       "hint": "Identität auf dem Server — eine Änderung macht das alte zu einem eigenen Gate."
     },
     "MQTT_HOST": {
