@@ -122,7 +122,8 @@ The status page is its own small page rather than a port of gate-config:
 systemd, chrony and journalctl don't exist here. It shows server connection,
 clock, reader, detections waiting to send (with Clear) and the last tags read, and sets Wi-Fi, gate name,
 server and the emergency Wi-Fi password. Reset Wi-Fi forgets the network, so
-the gate comes back up on its emergency Wi-Fi. Every change restarts the gate. It
+the gate comes back up on its emergency Wi-Fi. Every change restarts the gate.
+Update from file takes a new firmware ("Updates" below). It
 is plain HTML (`web/index.html`), English only, hand-styled after gate-config
 (rallyGateDark colours, MDI paths inline, the latin woff2 font subsets copied
 into `web/fonts/` so the firmware build needs no `node_modules`).
@@ -167,6 +168,69 @@ scan and the mDNS lookup of
 depend on this: its time comes from the GPIO interrupt, and a blocked loop
 only delays sending it.
 
+### Updates
+
+`POST /api/update` takes the body of [updates.md](updates.md) "What is sent";
+the page's **Update from file** sends the same. `update.cpp` writes it into the
+unused app slot while hashing it, and never holds more than its head (signature
+and manifest, at most 8 KB) in RAM. The head decides everything but the hash:
+signature, version, board, size, no detections waiting. The slot is selected
+only once hash and image are right and still nothing is waiting, so a broken
+upload changes nothing and the next one starts over. The loop is blocked
+meanwhile: no tags are read.
+
+- **The pass** (`?t=`) is checked before the first byte of the body, since it is
+  valid for 60 s only. `WebServer` parses no query for a raw body, on both
+  cores: `arg()` still answers with the previous request's. `GateServer` in
+  `web.cpp` therefore reads the request line ahead of it.
+- **`wrongBoard`:** a server's manifest lists every board, so another board's
+  file is recognised by its size.
+- **The keys** come from `RELEASE_PUBLIC_KEYS` in
+  `packages/shared/src/release-signature.ts` at build time (`prebuild.py`).
+  While that list is empty, every update is refused as `invalid`.
+- **Going back** is the bootloader's rollback. A new image starts as "pending"
+  and is kept once the broker accepted the login. Any restart before that brings
+  the old one back: after 3 minutes without the server, a crash, a power cut,
+  but also saving a setting. Until then a further update is refused (`busy`),
+  since it would overwrite the firmware to go back to. An image flashed over USB
+  is never pending, nor is one that was kept once, so a gate switched on without
+  its server stays as it is.
+- **Updated while the server was out of reach** (Update from file over the
+  emergency Wi-Fi), opening the gate's page within the 3 minutes keeps the new
+  firmware as well. Otherwise such an update would always be undone. The old
+  firmware leaves that note in NVS.
+- **Weak Wi-Fi:** 10 to 20 s without a byte break the upload off.
+
+The checks without hardware in them are in `lib/gate_core/update_core.h`, with
+native tests.
+
+To try it on the bench without a release, use a throwaway key. Nothing of this
+may be committed:
+
+```powershell
+cd firmware/esp32-gate
+# makes bench.pem outside the repository on the first run and prints its public half
+node tools/test-update.mjs platformio.ini v0.0.1 xiao-s3 $env:TEMP\bench.pem $env:TEMP\none.rgu
+```
+
+1. Put the printed key as a template string into `RELEASE_PUBLIC_KEYS`.
+2. Flash the starting version over USB. The version has to be set, since a
+   development build never takes an update:
+
+   ```powershell
+   $env:RALLY_GATE_VERSION = 'v0.0.1'; pio run -e xiao_esp32s3 -t upload
+   ```
+
+3. Build the newer one and its body, then pick `bench.rgu` with Update from file:
+
+   ```powershell
+   $env:RALLY_GATE_VERSION = 'v0.0.2'; pio run -e xiao_esp32s3
+   node tools/test-update.mjs .pio/build/xiao_esp32s3/firmware.bin v0.0.2 xiao-s3 $env:TEMP\bench.pem $env:TEMP\bench.rgu
+   ```
+
+4. Afterwards `Remove-Item Env:RALLY_GATE_VERSION`, take the key out again and
+   flash a normal build: until then the gate accepts whatever that key signs.
+
 ### Clock
 
 Best of 4 samples every 64s. Steps only within the first three syncs and
@@ -203,7 +267,7 @@ off for a gate that runs long without network and reboots.
 
 | | |
 |---|---|
-| firmware image (Wi-Fi, MQTT, mDNS, web server, PN532, plain status page) | 1.0 MB measured on the S3, 1.5 MB on the C5; OTA not in it yet |
+| firmware image (Wi-Fi, MQTT, mDNS, web server, PN532, plain status page) | 1.1 MB on the S3, 1.5 MB on the C5, both measured with updates built in |
 | two OTA app partitions, 3 MB each, **status page gzipped inside the image** | 6 MB |
 | NVS (Wi-Fi credentials) + LittleFS (detection buffer, ~200 B per detection) | rest |
 
@@ -212,16 +276,15 @@ is never a page from a different firmware version. gate-config's Vuetify
 build would not fit as it is (3.2 MB gzipped, mostly MDI and every font
 subset), which is the other reason the page is hand-styled HTML.
 
-OTA isn't built yet; until then a gate is updated over USB-C (later:
-`updates.md`).
+A gate whose firmware is older than "Updates" above needs one last flash over
+USB-C.
 
 ## Installing
 
 Every release carries two images per supported board. The merged one
 (`rally-gate-<version>-esp32-xiao-s3.bin` and `-xiao-c5.bin`, offset 0) is for a
 first install over USB; `…-update.bin` is the app alone, signed through
-`release.json` and meant for updates from the dashboard ([updates.md](updates.md),
-not built yet). Its job publishes `firmware/esp32-gate/install` to GitHub Pages with those
+`release.json`, for updates through the gate's page ("Updates" above). Its job publishes `firmware/esp32-gate/install` to GitHub Pages with those
 images: Chrome or Edge,
 USB-C, Install, nothing else on the laptop. It lives on Pages, not on the
 release, because Web Serial needs HTTPS and release assets can't be fetched

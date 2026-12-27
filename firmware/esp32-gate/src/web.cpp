@@ -3,11 +3,66 @@
 #include <DNSServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <lwip/sockets.h>
 
 #include "gate.h"
 #include "page.h"
 
-static WebServer server(GATE_CONFIG_PORT);
+static const uint32_t UPLOAD_STALL_MS = 10000;
+
+// WebServer parses no query (?t=) for a raw body: arg() would still answer
+// with the previous request's. So the request line is peeked at before
+// WebServer consumes it. Accepting here as well leaves no gap in which a
+// request could get past that.
+class GateServer : public WebServer {
+ public:
+  using WebServer::WebServer;
+
+  void handleClient() override {
+    if (_currentStatus == HC_NONE) {
+      _currentClient = _server.accept();
+      if (!_currentClient) {
+        delay(1);
+        return;
+      }
+      _currentStatus = HC_WAIT_READ;
+      _statusChange = millis();
+    }
+    if (!_currentClient.available() && _currentClient.connected() && millis() - _statusChange <= HTTP_MAX_DATA_WAIT) {
+      delay(1);
+      return;
+    }
+    parseQuery();
+    WebServer::handleClient();
+  }
+
+  bool isRaw() const { return (bool)_currentRaw; }
+
+  // Core 2.x waits for a full buffer even when less than that is left of the
+  // body, so there the end of every upload costs one timeout: keep it short.
+  void setBodyTimeout() {
+    uint32_t left = clientContentLength() - raw().totalSize;
+    uint32_t ms = left < sizeof raw().buf ? 2000 : UPLOAD_STALL_MS;
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    _currentClient.setTimeout(ms);
+#else
+    _currentClient.setTimeout(ms / 1000);
+#endif
+  }
+
+ private:
+  void parseQuery() {
+    char line[256];
+    int n = recv(_currentClient.fd(), line, sizeof line - 1, MSG_PEEK | MSG_DONTWAIT);
+    line[n > 0 ? n : 0] = '\0';
+    line[strcspn(line, "\r\n")] = '\0';
+    char *query = strchr(line, '?');
+    if (query) query[strcspn(query, " ")] = '\0';
+    _parseArguments(query ? query + 1 : "");
+  }
+};
+
+static GateServer server(GATE_CONFIG_PORT);
 static WebServer portal(80);
 static DNSServer dns;
 static bool dnsUp = false;
@@ -34,14 +89,22 @@ static String sessionCookie() {
 
 // docs/auth.md "gate-config", as gate-config's middleware on a Pi: open on the
 // emergency Wi-Fi and in the power-on window, on the rally Wi-Fi only with a
-// session opened by the server's pass (?t=). Sets the session cookie.
+// session opened by the server's pass (?t=).
+static bool hasSession() {
+  return gate::validSigned(gateKey, "session.", sessionCookie().c_str(), SESSION_LIFETIME_MS, wallUs() / 1000);
+}
+
+static bool mayOpenSession() {
+  String passPrefix = "config." + settings.gateId + ".";
+  return (hotspotUp && server.client().localIP() == WiFi.softAPIP()) || powerOnWindowOpen() ||
+         gate::validSigned(gateKey, passPrefix.c_str(), server.arg("t").c_str(), PASS_LIFETIME_MS, wallUs() / 1000);
+}
+
+// Sets the session cookie.
 static bool unlocked() {
   int64_t now = wallUs() / 1000;
-  bool session = gate::validSigned(gateKey, "session.", sessionCookie().c_str(), SESSION_LIFETIME_MS, now);
-  String passPrefix = "config." + settings.gateId + ".";
-  bool open = session || (hotspotUp && server.client().localIP() == WiFi.softAPIP()) ||
-              powerOnWindowOpen() ||
-              gate::validSigned(gateKey, passPrefix.c_str(), server.arg("t").c_str(), PASS_LIFETIME_MS, now);
+  bool session = hasSession();
+  bool open = session || mayOpenSession();
   if (open && !session) {
     char value[86];
     gate::signExpiry(gateKey, "session.", now + SESSION_LIFETIME_MS, value);
@@ -188,6 +251,26 @@ static void handlePowerOff() {
   powerOff();
 }
 
+// Called for each piece of the body, handleUpdated after the last one. No
+// session cookie here: after a broken upload it would go out with the next
+// response, to whoever that is.
+static void receiveUpdate() {
+  if (!server.isRaw()) return;  // multipart: not our body, and raw() is null on core 2.x
+  HTTPRaw &raw = server.raw();
+  if (raw.status == RAW_START) updateStart(hasSession() || mayOpenSession(), server.clientContentLength());
+  if (raw.status == RAW_WRITE) updateWrite(raw.buf, raw.currentSize);
+  if (raw.status == RAW_ABORTED) return updateAbort();
+  server.setBodyTimeout();
+}
+
+static void handleUpdated() {
+  int status;
+  const char *error = updateFinish(&status);
+  if (error) return server.send(status, "application/json", String("{\"error\":\"") + error + "\"}");
+  server.send(200, "application/json", "{\"started\":true}");
+  restartSoon();
+}
+
 void webBegin() {
   server.on("/", HTTP_GET, [] {
     // The pass sits in the address bar otherwise.
@@ -198,6 +281,7 @@ void webBegin() {
     }
     server.sendHeader("Content-Encoding", "gzip");
     server.send_P(200, "text/html", (const char *)PAGE_GZ, sizeof PAGE_GZ);
+    updatePageOpened();
   });
   server.on("/api/status", HTTP_GET, handleStatus);
   onChange("/api/settings", handleSettings);
@@ -206,6 +290,7 @@ void webBegin() {
   onChange("/api/wifi/reset", handleWifiReset);
   onChange("/api/power-off", handlePowerOff);
   onChange("/api/buffered/clear", handleClearBuffered);
+  server.on("/api/update", HTTP_POST, handleUpdated, receiveUpdate);
   server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
   const char *headers[] = {"Cookie"};
   server.collectHeaders(headers, 1);
