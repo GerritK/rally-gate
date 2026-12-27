@@ -204,7 +204,7 @@ async function createPi({ dir, gateId, key, mqttPort, launch, kill }) {
     const native = pi.replaceAll('\\', '/');
     const isVersion = [`"${VERSION}"`, `"${version}"`];
     const isKey = [
-      'RELEASE_PUBLIC_KEYS = []',
+      /RELEASE_PUBLIC_KEYS = \[[^\]]*\]/g,
       `RELEASE_PUBLIC_KEYS = [${JSON.stringify(publicKey)}]`,
     ];
     const opt = ['/opt/rally-gate/', `${native}/opt/rally-gate/`];
