@@ -1,8 +1,13 @@
 # Updates
 
-**Built so far:** step 1 ("One release, one signature"), "Event files", the
-gate's `board`, and starting and setting up a server without a screen. The rest is concept. How the server, Pi gates and ESP32
-gates get a new version without a terminal, an SD card or a USB cable.
+How the server, Pi gates and ESP32 gates get a new version without a terminal,
+an SD card or a USB cable.
+
+**Built: steps 1 to 4** of "Getting there": the release, the laptop server, Pi
+gates and ESP32 gates. Still concept: "Server on a Pi" (of which starting and
+setting up without a screen exist) and removing Docker and Postgres. No release
+can be made before the keys exist ("Signing keys"), and what no test can show is in
+"To be tried on hardware first".
 
 ## What the organiser does
 
@@ -173,9 +178,10 @@ offered to anyone.
 The server pushes it to `POST /api/update?t=<pass>` on the gate's config page
 (57439), signed with the gate's key like "Shut down all gates". So "No server →
 gate commands" (`architecture.md`) stays as it is, and an unpaired gate gets
-nothing. The gate checks in this order: pass, version newer than its own, file
-for its board, nothing waiting to be sent, enough space. Then it takes the
-file, and checks hash and signature.
+nothing. The gate checks the pass, the signature, the version (newer than its
+own), the file for its board, that nothing is waiting to be sent and the space;
+then it takes the file and checks its hash. An ESP32 recognises another board's
+file by its size, since the server's manifest lists every board.
 
 **One gate at a time, and the first failure stops the rest.** The first gate is
 the test for all others. A gate counts as done when its heartbeat arrives with the
@@ -262,7 +268,16 @@ Whoever starts the new version waits for it to work, and goes back otherwise:
 |---|---|---|
 | Laptop | the new server answers `/api/version` with its version within 60 s | the launcher restores `current.json` and starts the old one; the lobby says so |
 | Pi gate | gate-config answers and the broker accepted the login within 3 min | the unit moves the symlink back and runs the old setup script. A marker file makes this survive a power cut: the unit checks it at boot |
-| ESP32 | the broker accepted the login within 3 min | the firmware restarts, and the bootloader takes the old slot, as it does after a crash or power cut before that point |
+| ESP32 | the broker accepted the login within 3 min | the firmware restarts, and the bootloader takes the old slot, as it does after any restart before that point: a crash, a power cut, a saved setting |
+
+**A gate only has to do what it could do before.** The login is asked of a gate
+that was logged in when the update was sent. One that wasn't (updated from a file
+over its emergency Wi-Fi, with no server around) also keeps the new version once
+somebody opens its page again (`GET /`) within the 3 minutes, and the page asks for
+that. Otherwise every update from a file would undo itself. Merely running is not
+enough: a gate nobody can reach has to go back. The old version records which of
+the two applies, together with the update; without that record the login is
+required.
 
 If the Wi-Fi drops in just those minutes, a good version is undone. That is the
 right way round: the gate works, and the button is still there.
@@ -284,9 +299,12 @@ are therefore fixed from the first version with updates, as the exception to
 - `POST /api/update`, its body and its answers,
 - the format of `release.json` and the signature; new fields only.
 
-Enforced by a test: `npm run test:rig` updates **the last released** gate package
-from the server just built, once with success and once with a package that
-doesn't start. CI does the same with the packaged laptop server.
+`npm run test:rig` updates a gate package from the server just built, once with
+success and once with a package that doesn't start; `scripts/test-update.js` does
+the same with the packaged laptop server, in the release job. **Once a release
+exists whose gates can be updated, the rig has to start from that one**: only
+that shows that an old gate still understands a new server. What a Pi's update
+fixes on the gate itself is listed in `deploy/CLAUDE.md`.
 
 ## Server on a Pi
 
