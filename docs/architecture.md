@@ -8,7 +8,9 @@ mode has nothing external to install.
 ## Gate discovery & heartbeat
 
 - `gate-agent` publishes a heartbeat every `HEARTBEAT_INTERVAL_MS` (15s) with
-  `sentAt`, `capabilities` (the adapter it runs), `version`, and its NTP state
+  `sentAt`, `capabilities` (the adapter it runs), `version`,
+  `board` (`pi`, `xiao-s3`, `xiao-c5`; absent when the agent doesn't run on a
+  Raspberry Pi), and its NTP state
   (`ntpSynced`, `ntpOffsetMs`: the RMS offset from `chronyc -c tracking`, or
   the same figure from the ESP32 firmware; absent when it can't be read, which the dashboard shows as unknown, not unsynced). Only a paired gate gets past
   the broker's login (`auth.md` "Gates"), and its first heartbeat creates the

@@ -8,6 +8,15 @@
 #define FIRMWARE_VERSION "unknown"
 #endif
 
+// GATE_BOARDS in packages/shared; the board, not the chip, picks the update file.
+#if defined(ARDUINO_XIAO_ESP32S3)
+#define GATE_BOARD "xiao-s3"
+#elif defined(ARDUINO_XIAO_ESP32C5)
+#define GATE_BOARD "xiao-c5"
+#else
+#error "No GATE_BOARD for this board"
+#endif
+
 const uint16_t MQTT_PORT = 57431;
 const uint16_t NTP_PORT = 57432;
 const uint16_t GATE_CONFIG_PORT = 57439;

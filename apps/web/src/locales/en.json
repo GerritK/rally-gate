@@ -68,6 +68,7 @@
     "noneOnStage": "No gates assigned to this stage yet.",
     "clock": "Clock",
     "version": "Version",
+    "board": "Board",
     "simulated": "No decoder",
     "simulatedHint": "This gate detects nothing yet: choose its Decoder on its settings page.",
     "capabilities": "Capabilities",

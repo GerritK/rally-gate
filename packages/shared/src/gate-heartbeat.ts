@@ -1,3 +1,7 @@
+/** What a gate's update has to be built for. The ESP32 release files use the same names. */
+export const GATE_BOARDS = ['pi', 'xiao-s3', 'xiao-c5'] as const;
+export type GateBoard = (typeof GATE_BOARDS)[number];
+
 /**
  * Payload of `rally/gates/<gateId>/heartbeat`.
  *
@@ -20,6 +24,9 @@ export interface GateHeartbeat {
 
   /** The gate's build (`VERSION`), mirrored onto `Gate.version`. */
   version?: string;
+
+  /** Absent on a developer machine or in the simulator container. Mirrored onto `Gate.board`. */
+  board?: GateBoard;
 
   /**
    * The gate's NTP sync: whether it is synchronised, and the RMS of its

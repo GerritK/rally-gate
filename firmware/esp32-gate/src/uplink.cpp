@@ -200,7 +200,7 @@ static void flush() {
 static void heartbeat() {
   char json[256];
   bool synced = clockFresh();
-  gate::heartbeatJson(FIRMWARE_VERSION, clockSet() ? wallUs() : 0, synced, clockOffsetMs(), json, sizeof json);
+  gate::heartbeatJson(FIRMWARE_VERSION, GATE_BOARD, clockSet() ? wallUs() : 0, synced, clockOffsetMs(), json, sizeof json);
   char topic[64];
   gate::gateTopic(settings.gateId.c_str(), "heartbeat", topic);
   // QoS 0: a queued heartbeat flushed on reconnect carries a stale sentAt.

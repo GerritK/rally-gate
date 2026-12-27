@@ -9,6 +9,7 @@ import {
 import mqtt, { ErrorWithReasonCode, MqttClient } from 'mqtt';
 import { ulid } from 'ulid';
 import { GATE_KEY_PATH, OUTBOX_DIR } from '../paths';
+import { readBoard } from './board';
 import { config } from './config';
 import { gatePassword, loadGateKey } from './gate-key';
 import { log } from './log';
@@ -21,6 +22,7 @@ const AFTER_HEARTBEAT_MS = 1000;
 /** The gate's MQTT link to rally-server: heartbeats and detections out. */
 export class Uplink {
   private readonly client: MqttClient;
+  private readonly board = readBoard();
   private readonly outbox = new Outbox(OUTBOX_DIR, config.gateId);
   /** Published and not acknowledged; mqtt.js resends these on a reconnect. */
   private readonly inFlight = new Set<string>();
@@ -132,6 +134,7 @@ export class Uplink {
     const heartbeat: GateHeartbeat = {
       capabilities: config.adapter,
       version: VERSION,
+      board: this.board,
       ...chrony,
       // Stamped here rather than anywhere upstream: the server subtracts this
       // from arrival time to estimate this gate's clock offset, so it has to be

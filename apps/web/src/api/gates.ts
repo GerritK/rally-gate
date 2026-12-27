@@ -1,4 +1,8 @@
-import type { GatePairingState, GatePowerOffResult } from '@rally-gate/shared';
+import type {
+  GateBoard,
+  GatePairingState,
+  GatePowerOffResult,
+} from '@rally-gate/shared';
 import {
   API_BASE,
   apiFetch,
@@ -13,6 +17,7 @@ export interface Gate {
   lastHeartbeatAt?: string;
   capabilities?: string;
   version?: string;
+  board?: GateBoard;
   /** Where its MQTT connection comes from, i.e. where gate-config listens. */
   address?: string;
   /**

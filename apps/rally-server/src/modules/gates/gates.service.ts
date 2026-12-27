@@ -10,6 +10,7 @@ import {
   ApiErrorCode,
   clockCorrectionMs,
   DETECTION_TOPIC_PREFIX,
+  GATE_BOARDS,
   GATE_ID_PATTERN,
   gateConfigUrl,
   GateHeartbeat,
@@ -236,6 +237,9 @@ export class GatesService {
     }
     if (typeof heartbeat.version === 'string' && heartbeat.version) {
       gate.version = heartbeat.version.slice(0, MAX_CAPABILITIES_LENGTH);
+    }
+    if (heartbeat.board && GATE_BOARDS.includes(heartbeat.board)) {
+      gate.board = heartbeat.board;
     }
     // Always overwritten: a gate that stops reporting chrony must read as
     // unknown, not keep its last "synced".

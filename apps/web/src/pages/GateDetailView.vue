@@ -245,6 +245,9 @@ useLiveStream(
             <dt>{{ $t('gate.version') }}</dt>
             <dd><GateVersion :gate="gate" /></dd>
 
+            <dt>{{ $t('gate.board') }}</dt>
+            <dd>{{ gate.board ?? '-' }}</dd>
+
             <dt>{{ $t('gate.capabilities') }}</dt>
             <dd>{{ gate.capabilities ?? '-' }}</dd>
           </dl>

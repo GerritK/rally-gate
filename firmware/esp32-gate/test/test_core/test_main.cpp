@@ -110,9 +110,9 @@ void test_detection_messages() {
 void test_heartbeat_messages() {
   char topic[64], out[256];
   gateTopic("CLUB_CHECKIN", "heartbeat", topic);
-  heartbeatJson("v0.3.0", 1791493445123456LL, true, 0.412f, out, sizeof out);
+  heartbeatJson("v0.3.0", "xiao-s3", 1791493445123456LL, true, 0.412f, out, sizeof out);
   assertMessage(2, topic, out);
-  heartbeatJson("v0.3.0", 0, false, 0, out, sizeof out);
+  heartbeatJson("v0.3.0", "xiao-c5", 0, false, 0, out, sizeof out);
   assertMessage(3, topic, out);
 }
 
