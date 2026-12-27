@@ -184,13 +184,14 @@ Values live in `theme.ts`. The rules:
   as chips. The table stays complete and in start order.
 - **The live connection** shows in the app bar: Live / Connecting / Offline,
   on pages with a live stream only. A silently dropped stream would leave
-  stale times on screen.
+  stale times on screen, so missing pings read Offline too (`api.md`).
 
 ## Time
 
 - **The clock shown is the server's**, the one the gates sync to (app bar,
   `GET /time`). A marshal reads times off it; a tablet's own clock may be
-  off by seconds.
+  off by seconds. Asked again every minute, and at once when the device's
+  clock was set or it slept (`clock-offset.ts`).
 - **Hand-set times are marked** (`ManualMark`, a hand icon): Start now,
   Finish now and corrections (why: `event-model.md` "StageRun").
 - **Prefer an action to a typed time.** "Start now" / "Finish now" are

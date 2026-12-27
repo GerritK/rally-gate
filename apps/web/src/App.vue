@@ -93,7 +93,7 @@ watch(
 
 onMounted(() => {
   void fetchServerVersion();
-  syncServerClock().catch(() => undefined);
+  void syncServerClock();
   // The lobby has no settings; its switch reloads the app.
   loadDisplaySettings().catch(() => undefined);
 });
