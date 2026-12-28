@@ -114,8 +114,9 @@ One line each; the linked doc has the detail. History is in git.
   notes").
 - **Updates from the dashboard** — the server from GitHub, then the gates from
   the server, since rally WiFi is closed. Never automatic, tagged releases
-  only. Built for the server (laptop and Pi), Pi gates and ESP32 gates. Left:
-  the tries on real hardware (`updates.md` "To be tried on hardware first").
+  only. Built for the server (laptop and Pi), Pi gates and ESP32 gates. A
+  Windows laptop and a Pi gate have updated this way. Left: the other tries on
+  real hardware (`updates.md` "To be tried on hardware first").
 - **Gate supply voltage** — optional `supplyVoltage` + `supplyWarnBelow` in
   the heartbeat, the dashboard compares. The threshold lives on the gate
   (gate-config), since the battery is gate hardware like `BEAM_EDGE` — no

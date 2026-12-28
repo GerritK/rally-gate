@@ -355,6 +355,9 @@ each ESP32 one flash over USB.
 
 ## To be tried on hardware first
 
+Done on 2026-12-28, both with the button: a Windows laptop from v0.4.0 to v0.4.1,
+then a Pi gate from v0.4.0-rc.2 to v0.4.1. Still open:
+
 - Windows (SmartScreen, Smart App Control, virus scanners) and macOS starting a
   program that Rally Gate downloaded itself, and the setup downloaded from GitHub.
 - ESP32 receiving 1.5 MB over weak Wi-Fi, and its rollback: pull the power
