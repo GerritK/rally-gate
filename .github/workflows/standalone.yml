@@ -59,6 +59,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node scripts/test-setup.js
 
+      # Before the smoke test, whose server keeps running on the same ports.
+      - name: Server on a Pi
+        if: matrix.os == 'ubuntu-24.04-arm'
+        run: |
+          # The runner image makes whatever is created in /opt writable for all.
+          sudo setfacl -k /opt
+          node scripts/test-server-pi.js
+
       # Starts the packaged folder through its launcher, so a broken exe, a missing
       # module or an addon built for the wrong ABI fails here rather than on a
       # marshal's laptop. The first start is the lobby (no event open); creating

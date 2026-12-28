@@ -4,8 +4,7 @@ How the server, Pi gates and ESP32 gates get a new version without a terminal,
 an SD card or a USB cable.
 
 **Built: steps 1 to 5** of "Getting there": the release, the laptop server, Pi
-gates, ESP32 gates and the server on a Pi. Left: removing Docker and Postgres,
-which waits for a trial event on a real Pi. No release
+gates, ESP32 gates and the server on a Pi. Left: removing Docker and Postgres. No release
 can be made before the keys exist ("Signing keys"), and what no test can show is in
 "To be tried on hardware first".
 
@@ -303,7 +302,8 @@ are therefore fixed from the first version with updates, as the exception to
 
 `npm run test:rig` updates a gate package from the server just built, once with
 success and once with a package that doesn't start; `scripts/test-update.js` does
-the same with the packaged laptop server, in the release job. **Once a release
+the same with the packaged laptop server, in the release job, and
+`scripts/test-server-pi.js` with the installed one of a Pi. **Once a release
 exists whose gates can be updated, the rig has to start from that one**: only
 that shows that an old gate still understands a new server. What a Pi's update
 fixes on the gate itself is listed in `deploy/CLAUDE.md`.
@@ -332,8 +332,13 @@ has that the laptop doesn't:
 The unit and the launcher come only from the installer, as on the laptop from a
 new download.
 
-What goes, in one commit, **only after the package has run a trial event on a
-real Pi** (on the bench), power cut included:
+`scripts/test-server-pi.js` stands in for the trial event on a real Pi, since
+there is none for the server yet: CI runs the real installer and unit on an arm64
+Ubuntu, kills the whole unit in an open event and during an update's trial, and
+goes through an update, one that doesn't start, going back and installing again.
+What it can't show is in "To be tried on hardware first".
+
+What goes, in one commit:
 
 - both compose files, both Dockerfiles, the `headless-stack` CI job;
 - `DB_TYPE` and the Postgres branches, the `pg` driver, and the rule that every
@@ -355,7 +360,7 @@ Each step is useful alone and is its own piece of work:
 3. **Pi gates,** with the Hardware page.
 4. **ESP32 gates:** the same button, only the firmware side is new.
 5. **Server on a Pi** with the standalone package.
-6. **Remove Docker and Postgres,** once step 5 has proved itself.
+6. **Remove Docker and Postgres.**
 
 **One last update by hand:** what is installed today can't receive updates. Each
 laptop needs one download (on Windows the setup), each Pi (gate or server) one run of the installer and
@@ -387,7 +392,11 @@ in the code.
   program that Rally Gate downloaded itself, and the setup downloaded from GitHub.
 - ESP32 receiving 1.5 MB over weak Wi-Fi, and its rollback: pull the power
   during the transfer and right after the restart, on both boards.
-- The Pi's rollback, with the power pulled at the same points.
+- A Pi gate's rollback, with the power pulled at the same points.
+- The server on a real Pi (`scripts/test-server-pi.js` covers the rest): the power
+  pulled in an open event and during an update, which a killed process doesn't
+  show because the kernel still writes its files to the SD card; the installer on
+  Raspberry Pi OS itself; `rally-server.local` from a phone and a gate on a Wi-Fi.
 
 ## Left out on purpose
 

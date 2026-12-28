@@ -114,8 +114,8 @@ One line each; the linked doc has the detail. History is in git.
 - **Updates from the dashboard** — the server from GitHub, then the gates from
   the server, since rally WiFi is closed. Never automatic, tagged releases
   only. Built for the server (laptop and Pi), Pi gates and ESP32 gates. Left:
-  removing Docker and Postgres after a trial event on a real Pi (`updates.md`
-  "Getting there").
+  removing Docker and Postgres (`updates.md` "Getting there"), and the tries on
+  real hardware (there, "To be tried on hardware first").
 - **Gate supply voltage** — optional `supplyVoltage` + `supplyWarnBelow` in
   the heartbeat, the dashboard compares. The threshold lives on the gate
   (gate-config), since the battery is gate hardware like `BEAM_EDGE` — no

@@ -112,6 +112,10 @@ systemd unit, `rally-gate-server`. Running it again updates it.
   policy, or it would take the ports at the next boot. Containers, volumes and
   the clone stay.
 
+`node scripts/test-server-pi.js` installs it with the real script, kills, updates,
+goes back and installs again; CI runs it on every build of the packages. It changes
+the machine for good, so elsewhere only on a Linux machine to throw away.
+
 ### Updating
 
 The lobby installs a newer release with one click and goes back to the version
