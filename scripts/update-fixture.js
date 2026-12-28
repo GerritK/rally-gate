@@ -8,6 +8,7 @@ const { createHash, generateKeyPairSync, sign } = require('node:crypto');
 const {
   cpSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   writeFileSync,
@@ -123,6 +124,20 @@ function patched(version) {
 function copyPackage(dir, version, code = patched(version)) {
   cpSync(pkg, dir, { recursive: true });
   writeFileSync(mainJs(dir), code);
+  // What it offers its gates, signed with our key; the file itself isn't read.
+  const manifest = Buffer.from(
+    JSON.stringify({
+      version,
+      files: [{ target: 'gate-pi', name: 'gate-pi', size: 0, sha256: '' }],
+    }),
+  );
+  const gates = join(dir, 'app/gates');
+  mkdirSync(gates, { recursive: true });
+  writeFileSync(join(gates, 'release.json'), manifest);
+  writeFileSync(
+    join(gates, 'release.json.sig'),
+    sign('sha256', manifest, privateKey),
+  );
   // The launcher's own version; on Windows it is baked into the exe.
   const launcher = join(dir, 'app/start.js');
   if (existsSync(launcher)) {
@@ -188,7 +203,13 @@ function serverAt(base) {
     assert.equal((await api('/update', {})).status, 202);
   }
 
-  return { api, running, update };
+  /** Hardware offers the gates the server's own version. */
+  async function offersGates(version) {
+    const { body } = await api('/gate-updates');
+    assert.equal(body.offer?.version, version);
+  }
+
+  return { api, offersGates, running, update };
 }
 
 async function step(name, action) {

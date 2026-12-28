@@ -37,7 +37,7 @@ const {
   stopGithub,
   until,
 } = require('./update-fixture');
-const { api, running, update } = serverAt('http://127.0.0.1:57430/api');
+const { api, offersGates, running, update } = serverAt('http://127.0.0.1:57430/api');
 
 const INSTALLED = 'v1.0.0';
 const NEW = 'v1.1.0';
@@ -203,6 +203,7 @@ async function main() {
     release(NEW);
     await update(NEW);
     await running(NEW, eifel);
+    await offersGates(NEW);
     assert.deepEqual(current(), { version: NEW, previous: INSTALLED });
     await assertEntries();
     assertNotRoot();

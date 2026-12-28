@@ -337,6 +337,9 @@ async function supervise() {
 }
 
 if (process.env.RALLY_GATE_SERVER) {
+  // As node sets it; in the exe it is the exe, and the server finds the gates'
+  // files by it.
+  process.argv[1] = serverMain;
   // The exe's own require only knows builtins.
   createRequire(process.execPath)(serverMain);
 } else {

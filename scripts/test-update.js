@@ -37,6 +37,7 @@ const mac = process.platform === 'darwin';
 let ports;
 let API;
 let api;
+let offersGates;
 let running;
 let update;
 const temp = mkdtempSync(join(tmpdir(), 'rally-gate-update-'));
@@ -118,7 +119,7 @@ async function main() {
   ports = await Promise.all(probes.map(listen));
   await Promise.all(probes.map((p) => new Promise((done) => p.close(done))));
   API = `http://127.0.0.1:${ports[0]}/api`;
-  ({ api, running, update } = serverAt(API));
+  ({ api, offersGates, running, update } = serverAt(API));
   const installed = join(temp, 'installed');
   const good = readFileSync(archive(temp, NEW));
   const broken = readFileSync(archive(temp, BROKEN, 'process.exit(1);'));
@@ -130,6 +131,7 @@ async function main() {
     await running(builtVersion, null);
     await api('/event', { name: 'Eifel', date: '2026-01-01' });
     await running(builtVersion, eifel);
+    await offersGates(builtVersion);
   });
 
   await step('refused while that rally is running', async () => {
@@ -182,6 +184,7 @@ async function main() {
   await step('switching events, and the next start, stay on it', async () => {
     await api('/event/open', { file: eifel });
     await running(NEW, eifel);
+    await offersGates(NEW);
     await killLauncher();
     startLauncher(installed);
     await running(NEW, null);
