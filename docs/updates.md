@@ -22,7 +22,7 @@ is always safe: nothing updates by itself.
 
 | What could go wrong | Why it doesn't |
 |---|---|
-| An update in the middle of a rally | The server updates only in the lobby (without a screen: under Setup, with no stage active), and not while the last opened event is *Running*. Gates update only while no stage is active |
+| An update in the middle of a rally | The server updates only in the lobby (without a screen: under Setup), and not while the last opened event is *Running* or has an active stage. Gates update only while no stage is active |
 | Gates have no internet at the track | The server's package contains the gate software of the same version |
 | Gate and server versions mixed up | One version number for everything. A gate only ever goes to the server's version |
 | A gate goes backwards at another club's older server | Never offered, and the gate refuses. Hardware says "newer than this server" instead |
@@ -163,11 +163,13 @@ opened an event is stored in it, read before TypeORM touches the file:
   copy to import.
 
 "Finish a rally on the version you started it with" stops being something to
-remember: a running rally blocks the update.
+remember: a running rally blocks the update. An event this version can't open doesn't: it
+needs the update.
 
 ### Going back
 
-The lobby offers **Back to 0.4.0** while that version is still there. Events
+The lobby offers **Back to 0.4.0** while that version is still there, even with a
+rally running: it is the way out when the new version fails to open that event. Events
 opened since then need their copy: the confirmation lists them, and opening one
 offers **Open the copy**. A bad
 release is withdrawn by marking it as a pre-release on GitHub: it is no longer

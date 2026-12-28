@@ -146,9 +146,9 @@ shortcuts point to it. Newer versions go into a folder per user, not under
   (`RALLY_GATE_NOT_STARTED`). A power cut in between repeats the trial. A version
   is not blamed while another program holds the port.
 - **Without a screen** (`NO_SCREEN=1`) nobody passes the lobby, so Setup offers
-  the same (`updatesInEvent`), refused as well while a stage is active, checked
-  again after the download. The trial still runs in the lobby; then the launcher
-  ends that server and starts the version again, straight into the event. After
+  the same (`updatesInEvent`). What refuses an update is checked again after the
+  download, and refuses Back as well. The trial still runs in the lobby; then the
+  launcher ends that server and starts the version again, straight into the event. After
   a trial that failed, the old version opens the event and Setup says so. A power
   cut at any point ends in the event too: before `current.json` is replaced
   nothing has changed, during the trial it is repeated, and after it the version

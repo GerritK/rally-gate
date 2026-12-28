@@ -106,6 +106,7 @@ export enum ApiErrorCode {
   FOREIGN_ORIGIN = 'foreignOrigin',
   /** `params.file`: the event the lobby would continue with. */
   UPDATE_WHILE_RUNNING = 'updateWhileRunning',
+  UPDATE_WHILE_STAGE_ACTIVE = 'updateWhileStageActive',
   UPDATE_NOT_AVAILABLE = 'updateNotAvailable',
   UPDATE_DOWNLOAD_FAILED = 'updateDownloadFailed',
   /** The file doesn't match the signed `release.json`. */
