@@ -282,6 +282,41 @@ describe('UpdatesService', () => {
     expect(service.state().progress).toBeNull();
   });
 
+  it('waits for a stage active without a running rally, in the lobby too', async () => {
+    release('v0.5.0');
+    await service.findUpdate();
+    const file = event('Eifel', 'SETUP', 'v0.4.0');
+    const db = new Database(join(dir, 'events', file));
+    db.exec(`CREATE TABLE stage (id TEXT, status TEXT);
+      INSERT INTO stage VALUES ('SD', 'ACTIVE')`);
+    db.close();
+    expect(() => service.start()).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'updateWhileStageActive',
+          params: { file },
+        }) as unknown,
+      }) as Error,
+    );
+  });
+
+  it('updates although a running event needs a newer version', async () => {
+    release('v0.6.0');
+    await service.findUpdate();
+    event('Eifel', 'RUNNING', 'v0.5.0');
+    service.start();
+    expect(await finished()).toBeNull();
+    expect(emit).toHaveBeenCalledWith('app.restart');
+  });
+
+  it('goes back from the lobby although the event is running', () => {
+    mockVersion = 'v0.5.0';
+    event('Eifel', 'RUNNING', 'v0.5.0');
+    setCurrent({ version: 'v0.5.0', previous: 'v0.4.0' });
+    service.back();
+    expect(emit).toHaveBeenCalledWith('app.restart');
+  });
+
   it('with an event open, waits for its stage, also one activated meanwhile', async () => {
     mockVersion = 'v0.4.0';
     setCurrent({ version: 'v0.4.0', previous: 'v0.4.0' });
@@ -297,10 +332,10 @@ describe('UpdatesService', () => {
     db.exec('CREATE TABLE stage (id TEXT, status TEXT)');
     service.start();
     db.exec("INSERT INTO stage VALUES ('SD', 'ACTIVE')");
-    expect(await finished()).toBe('closeStageBeforeUpdate');
+    expect(await finished()).toBe('updateWhileStageActive');
     const refused = expect.objectContaining({
       response: expect.objectContaining({
-        code: 'closeStageBeforeUpdate',
+        code: 'updateWhileStageActive',
       }) as unknown,
     }) as Error;
     expect(() => service.start()).toThrow(refused);

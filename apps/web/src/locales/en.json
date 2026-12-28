@@ -743,6 +743,7 @@
     "deviceNotFound": "This device no longer exists.",
     "foreignOrigin": "Refused: this request came from another web page.",
     "updateWhileRunning": "{file} is running. Open it and close the rally under Setup first, then update.",
+    "updateWhileStageActive": "{file} has an active stage. Open it and close the stage first, then update.",
     "updateNotAvailable": "This version is no longer on offer. Reload the page.",
     "updateDownloadFailed": "The download didn't finish. Nothing was changed. Check the internet connection, then click Update again.",
     "updateNotGenuine": "The downloaded file isn't the released one, so it was not installed. Nothing was changed. Try again, on another network if it happens twice.",

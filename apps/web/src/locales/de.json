@@ -743,6 +743,7 @@
     "deviceNotFound": "Dieses Gerät gibt es nicht mehr.",
     "foreignOrigin": "Abgelehnt: Diese Anfrage kam von einer anderen Webseite.",
     "updateWhileRunning": "{file} läuft gerade. Öffne sie, schließe zuerst unter Einrichtung die Rallye ab und aktualisiere dann.",
+    "updateWhileStageActive": "In {file} ist eine WP aktiv. Öffne sie, schließe zuerst die WP und aktualisiere dann.",
     "updateNotAvailable": "Diese Version wird nicht mehr angeboten. Lade die Seite neu.",
     "updateDownloadFailed": "Der Download wurde nicht fertig. Es wurde nichts verändert. Prüfe die Internetverbindung und klicke dann noch einmal auf Aktualisieren.",
     "updateNotGenuine": "Die heruntergeladene Datei ist nicht die veröffentlichte und wurde deshalb nicht installiert. Es wurde nichts verändert. Versuch es noch einmal, beim zweiten Mal in einem anderen Netz.",

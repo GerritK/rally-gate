@@ -123,8 +123,9 @@ you simply see nothing.
   separately on the laptop, and the Start menu entry or your old shortcut starts
   it. If you unzipped a package, don't delete that folder.
 - **Your events stay.** They are in *Documents → Rally Gate*.
-- **Not during a rally:** while the event you had open last is running, the
-  update is refused. Open it and choose *Close rally* under **Setup** first.
+- **Not during a rally:** while the event you had open last is running or has
+  an active stage, the update is refused. Open it, close the stage and choose
+  *Close rally* under **Setup** first.
 - **If the new version doesn't start,** the old one comes back by itself after a
   minute at most and says so. No event was changed.
 - **If a download fails,** nothing was changed. Click **Update** again.
@@ -135,8 +136,7 @@ you simply see nothing.
   update this way too.
 
 On a Raspberry Pi, the update is at the bottom of the **Setup** page, for the
-organiser. It also waits until no stage is active. The Pi is away for a minute or
-two and then back in the same event: on the new version or, if that didn't start,
+organiser. The Pi is away for a minute or two and then back in the same event: on the new version or, if that didn't start,
 on the old one with a message on **Setup**. Running the installer again updates
 the Pi too.
 

@@ -145,6 +145,8 @@ export class UpdatesService {
     const dir = programDir();
     const version = this.previousVersion();
     if (!dir || !version) throw notAvailable();
+    // Not in the lobby: it is the way out when this version fails to open the
+    // running event, which then can't be closed first.
     if (this.dataSource) this.assertNotInUse();
     this.switchTo(dir, { version });
   }
@@ -211,11 +213,13 @@ export class UpdatesService {
     this.emitter.emit('app.restart');
   }
 
-  /** The rally is running, or a stage is active in the open event. */
+  /** The open event, or the one the lobby would continue with, is in use. */
   private assertNotInUse(): void {
     const dir = eventsDir();
     const file = dir && resolveEventFile(dir);
     if (!dir || !file) return;
+    // Can't be opened to close anything, and the update is what it needs.
+    if (eventsNeedingNewerVersion(dir, VERSION).includes(file)) return;
     if (storedRallyStatus(dir, file) === RallyStatus.RUNNING) {
       throw new ConflictException(
         apiError(
@@ -226,11 +230,12 @@ export class UpdatesService {
       );
     }
     // A shakedown or qualifying stage needs no running rally.
-    if (this.dataSource && hasActiveStage(dir, file)) {
+    if (hasActiveStage(dir, file)) {
       throw new ConflictException(
         apiError(
-          ApiErrorCode.CLOSE_STAGE_BEFORE_UPDATE,
-          'Close the active stage before updating',
+          ApiErrorCode.UPDATE_WHILE_STAGE_ACTIVE,
+          `${file} has an active stage: close it first`,
+          { file },
         ),
       );
     }
