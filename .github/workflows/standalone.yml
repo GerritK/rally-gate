@@ -6,6 +6,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Build for macOS too (its runners are often queued for long)
+        type: boolean
+        default: false
 
 env:
   # The tag itself on a release: `git describe` picks the wrong one when a
@@ -24,7 +29,11 @@ jobs:
       matrix:
         # macos-latest is Apple Silicon; there is no Intel Mac build. The arm one
         # is the server on a Pi.
-        os: [windows-latest, macos-latest, ubuntu-latest, ubuntu-24.04-arm]
+        # A release always has it, a run by hand only when asked.
+        os: >-
+          ${{ fromJSON((startsWith(github.ref, 'refs/tags/v') || inputs.macos)
+          && '["windows-latest", "macos-latest", "ubuntu-latest", "ubuntu-24.04-arm"]'
+          || '["windows-latest", "ubuntu-latest", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
