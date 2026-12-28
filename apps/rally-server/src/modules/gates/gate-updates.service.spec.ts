@@ -209,6 +209,15 @@ describe('GateUpdatesService', () => {
     spy.mockRestore();
   });
 
+  it('stops when the event is closed', async () => {
+    const service = make([gate('G1'), gate('G2')]);
+    await service.start();
+    await until(service, restarting('G1'));
+    service.onModuleDestroy();
+    await until(service, (s) => !s.running);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('is refused while a stage is active, also one activated between two gates', async () => {
     const service = make([gate('G1'), gate('G2')]);
     stageActive = true;

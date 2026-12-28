@@ -167,7 +167,7 @@ describe('start.js and versions', () => {
         !existsSync(join(programDir, 'versions/0.3.0')) &&
         !existsSync(join(programDir, 'versions/0.6.0.partial')),
     );
-    // Switching events stays on the new version, without the lobby.
+    // Exit code 75 with no other version chosen: the same one, without the lobby.
     await end(75);
     await untilStarted('v0.4.0 lobby', 'v0.5.0 lobby trial', 'v0.5.0');
   });

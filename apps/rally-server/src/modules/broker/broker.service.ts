@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { createServer, Server, Socket } from 'net';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { Aedes, type AuthenticateError, type Client } from 'aedes';
 import { DETECTION_TOPIC_PREFIX } from '@rally-gate/shared';
 import { portClashHint } from '../../port-owner';
@@ -20,6 +21,9 @@ export class BrokerService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(BrokerService.name);
   private aedes: Aedes;
   private server: Server;
+  private closing = false;
+  /** Packets the listeners are still working on. */
+  private readonly handling = new Set<Promise<void>>();
 
   constructor(
     private readonly events: EventEmitter2,
@@ -69,11 +73,16 @@ export class BrokerService implements OnModuleInit, OnModuleDestroy {
             new Error(`${client.id} may not publish to ${packet.topic}`),
           );
         }
+        // An event is being opened or closed. Without a listener the packet
+        // would be acknowledged and stored nowhere.
+        if (this.closing || !this.events.hasListeners('mqtt.message')) {
+          return callback(new Error('The server is not ready'));
+        }
         // Handled here rather than on 'publish' because Aedes PUBACKs a QoS 1
         // packet only after this calls back: a detection the database didn't
         // take errors, Aedes drops the connection unacknowledged, and the
         // gate keeps the detection and publishes it again on reconnect.
-        this.events
+        const handled = this.events
           .emitAsync('mqtt.message', {
             topic: packet.topic,
             payload: packet.payload,
@@ -88,6 +97,8 @@ export class BrokerService implements OnModuleInit, OnModuleDestroy {
               callback(err);
             },
           );
+        this.handling.add(handled);
+        void handled.finally(() => this.handling.delete(handled));
       },
       authorizeSubscribe: (client, subscription, callback) =>
         callback(null, gates.has(client) ? null : subscription),
@@ -120,8 +131,18 @@ export class BrokerService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  onModuleDestroy() {
+  /**
+   * What is stored is acknowledged before the connections go: the gate would
+   * send it again, into the next event as well.
+   */
+  async onModuleDestroy() {
+    this.closing = true;
     this.server?.close();
-    this.aedes?.close();
+    await Promise.all(this.handling);
+    await nextTurn(); // Aedes has written the PUBACKs by then
+    await new Promise<void>((done) => {
+      if (this.aedes) this.aedes.close(done);
+      else done();
+    });
   }
 }

@@ -175,13 +175,13 @@ describe('EventFilesService', () => {
     return { service, emitter };
   }
 
-  it('switches to a listed file by restarting', async () => {
+  it('switches to a listed file', async () => {
     touch('current.rallygate', 10);
     touch('other.rallygate', 20);
     const { service, emitter } = makeService();
     await service.open('other.rallygate');
     expect(resolveEventFile(dir)).toBe('other.rallygate');
-    expect(emitter.emit).toHaveBeenCalledWith('app.restart');
+    expect(emitter.emit).toHaveBeenCalledWith('event.switched');
   });
 
   it('refuses while a stage is active', async () => {
@@ -522,7 +522,7 @@ describe('opening an event with another version', () => {
         },
       },
     });
-    // The restart straight into the event current.json names.
+    // Booting straight into the event current.json names.
     await expect(prepareCurrentEvent()).resolves.toMatchObject({
       code: 'eventNeedsNewerVersionOrCopy',
     });

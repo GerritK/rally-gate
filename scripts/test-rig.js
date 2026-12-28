@@ -10,6 +10,7 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 const { promisify } = require('util');
+const Database = require('better-sqlite3');
 const mqtt = require('mqtt');
 const { canRunPi, createPi } = require('./test-rig-pi.js');
 
@@ -26,6 +27,8 @@ const GATES = [
   'JUST_SET',
   'LOCKED_OUT',
   'LATE',
+  'SWITCH_1',
+  'SWITCH_2',
 ];
 
 const children = new Set();
@@ -73,12 +76,12 @@ async function until(what, check, timeoutMs = 20_000) {
 }
 
 /** The Wi-Fi between one gate and the server. */
-function link() {
+function link(brokerPort = MQTT_PORT) {
   const pairs = new Set();
   let up = true;
   const server = net.createServer((gate) => {
     if (!up) return gate.destroy();
-    const broker = net.connect(MQTT_PORT, '127.0.0.1');
+    const broker = net.connect(brokerPort, '127.0.0.1');
     const pair = { gate, broker, dead: false };
     pairs.add(pair);
     const wire = (from, to) => {
@@ -376,6 +379,125 @@ async function startServer(name, dir, port, env = {}) {
   return server;
 }
 
+/** A server that starts in the lobby, as start.js starts it. */
+async function startLobby(name, port, env = {}) {
+  const dir = path.join(DIR, name);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'gate-keys.json'), JSON.stringify({ keys }));
+  const server = await startServer(name, dir, port, {
+    DB_PATH: '',
+    EVENTS_DIR: dir,
+    LOBBY: '1',
+    ...env,
+  });
+  return { api: `http://127.0.0.1:${port}/api`, dir, server };
+}
+
+/** Its own server: the others need theirs to stay in one event. */
+async function switchEvents() {
+  const { api, dir, server } = await startLobby('switching', 58450, {
+    NO_SCREEN: '1',
+    RALLY_GATE_NOT_STARTED: 'v9.9.9',
+  });
+  const notStarted = async () =>
+    (await call('GET', '/update', null, api)).notStarted;
+  assert.equal(await notStarted(), 'v9.9.9');
+
+  const gates = await Promise.all(
+    ['SWITCH_1', 'SWITCH_2'].map((id) => gate(id, link(58451))),
+  );
+  const agents = gates.map((g) => g.start('7', 250));
+
+  /** What was open from when on. */
+  const opened = [];
+  const switchTo = async (url, body) => {
+    // An open page must not keep the old event from closing.
+    const page = await fetch(`${api}/live`).catch(() => null);
+    const askedAt = Date.now();
+    const { file } = await call('POST', url, body, api);
+    await until(`${file} to be open`, () =>
+      call('GET', '/event', null, api).then(
+        (event) => event.file === file,
+        () => false,
+      ),
+    );
+    await page?.body?.cancel().catch(() => undefined);
+    opened.push({ file, askedAt, openAt: Date.now() });
+    // Until both gates are back and have sent what they kept meanwhile.
+    await until('detections from both gates', async () => {
+      const all = await Promise.all(
+        gates.map((_, i) =>
+          call('GET', `/events?gateId=SWITCH_${i + 1}`, null, api),
+        ),
+      );
+      return all.every((records) => records.length >= 8);
+    });
+    return file;
+  };
+  const first = await switchTo('/event', { name: 'One', date: '2026-01-01' });
+  assert.equal(await notStarted(), null);
+  await switchTo('/event', { name: 'Two', date: '2026-01-02' });
+  await switchTo('/event', { name: 'Three', date: '2026-01-03' });
+
+  await Promise.all(agents.map(kill));
+  const rest = gates.map((g) => g.start('7'));
+  await until('empty outboxes', () => gates.every((g) => g.waiting() === 0));
+  await Promise.all(rest.map(kill));
+  // Back in an old event: it still has its own, and opens like a new one.
+  await call('POST', '/event/open', { file: first }, api);
+  await until('the first event again', () =>
+    call('GET', '/event', null, api).then(
+      (event) => event.file === first,
+      () => false,
+    ),
+  );
+  assert.equal(server.exitCode, null);
+  await kill(server);
+
+  const stored = opened.flatMap(({ file }, event) => {
+    const db = new Database(path.join(dir, file));
+    const rows = db
+      .prepare('SELECT gateId, rawPayload FROM detection_event_record')
+      .all();
+    db.close();
+    return rows.map(({ gateId, rawPayload }) => ({
+      event,
+      passing: `${gateId} ${JSON.parse(rawPayload).timestampGate}`,
+    }));
+  });
+  const passings = agents.flatMap((agent, i) =>
+    agent.passings.map((p) => ({ ...p, passing: `SWITCH_${i + 1} ${p.gate}` })),
+  );
+  const found = stored.map((s) => s.passing);
+  assert.equal(new Set(found).size, found.length, 'one is in two events');
+  // One more may be stored: the kill can come between the outbox and the log.
+  for (const { passing, real } of passings) {
+    const event = stored.find((s) => s.passing === passing)?.event;
+    assert.notEqual(event, undefined, `${passing} is lost`);
+    const next = opened[event + 1];
+    // Before the first event there is only the lobby; a passing just before a
+    // switch may still have been on its way.
+    const from = event ? opened[event].askedAt - 500 : 0;
+    assert.ok(
+      real >= from && real <= (next?.openAt ?? Infinity),
+      `${passing} is in ${opened[event].file}`,
+    );
+  }
+}
+
+/** The lobby holds no MQTT port, so another program can take it. */
+async function failedSwitch() {
+  const { api, server } = await startLobby('failing', 58460);
+  const other = net.createServer().listen(58461);
+  try {
+    await call('POST', '/event', { name: 'One', date: '2026-01-01' }, api);
+    await until('the end of the server', () => server.exitCode !== null);
+    assert.equal(server.exitCode, 1);
+  } finally {
+    other.close();
+  }
+}
+
 /**
  * Its own server, since gates update only while no stage is active. The one
  * version, the accepted key and the gates' port are this build's constants, so
@@ -491,6 +613,13 @@ setImmediate(() => (process.argv[1] = ${JSON.stringify(path.join(dir, 'app/serve
     pi.close();
   }
 }
+
+scenarios[
+  'switching events with gates connected: they come back, every passing is in the event it belongs to'
+] = switchEvents;
+scenarios[
+  'an event that cannot be opened after a switch: the server ends, not half of it stays'
+] = failedSwitch;
 
 if (canRunPi) {
   scenarios[

@@ -1,8 +1,8 @@
 // Entry point of the standalone package (scripts/package-standalone.js): on
 // Windows built into "Rally Gate.exe" as a Node single executable, elsewhere run
 // by the bundled node from the launcher script. Runs rally-server as a child
-// and starts it again when it exits to switch events or versions: its own server,
-// or a newer one an update has put into the program folder
+// and starts it again when it exits to switch versions: its own server, or a
+// newer one an update has put into the program folder
 // (docs/deployment-modes.md "Updating"). A launcher stays in use for many
 // versions, so what it shares with them can't change: the environment variables,
 // RESTART_EXIT_CODE, current.json and the paths in a package.
@@ -266,8 +266,8 @@ async function supervise() {
   };
   pick();
 
-  // Only the first start asks for the lobby: a restart after a switch goes
-  // straight into the chosen event. NO_SCREEN=1 (a Pi, set by its systemd unit)
+  // Only the first start asks for the lobby; the server itself drops the request
+  // when it switches events (main.ts). NO_SCREEN=1 (a Pi, set by its systemd unit)
   // never asks: after a power cut nobody is there to pick the event again. A
   // version on trial always gets it, since no event is open there; without a
   // screen the event follows by itself.
