@@ -79,7 +79,7 @@ jobs:
       # Starts the packaged folder through its launcher, so a broken exe, a missing
       # module or an addon built for the wrong ABI fails here rather than on a
       # marshal's laptop. The first start is the lobby (no event open); creating
-      # an event there only works if start.js restarts the server.
+      # an event there boots the server again in the same process.
       - name: Smoke test
         shell: bash
         run: |

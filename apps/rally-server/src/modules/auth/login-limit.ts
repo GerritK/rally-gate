@@ -6,8 +6,8 @@ const MAX_FAILURES = 5;
 const WINDOW_MS = 60_000;
 
 /**
- * Wrong organiser passwords per client address, in memory: a restart
- * forgets them, which costs an attacker a minute at most anyway. The window
+ * Wrong organiser passwords per client address, in memory: a restart or
+ * an event switch forgets them, which costs an attacker a minute at most anyway. The window
  * runs from an address's first failure; a right password clears it.
  */
 export class LoginLimit {

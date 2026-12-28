@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleDestroy,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
@@ -29,13 +30,14 @@ import { GatesService } from './gates.service';
 /**
  * Brings the gates to this server's version (docs/updates.md "Gates: how an
  * update gets there"): one at a time, the first failure stops the rest. In
- * memory: after a restart the heartbeats tell which gates made it.
+ * memory: after a restart or an event switch the heartbeats tell which gates made it.
  */
 @Injectable()
-export class GateUpdatesService {
+export class GateUpdatesService implements OnModuleDestroy {
   private readonly logger = new Logger(GateUpdatesService.name);
   private running = false;
   private gates: GateUpdateState[] = [];
+  private readonly closing = new AbortController();
 
   constructor(
     private readonly gatesService: GatesService,
@@ -43,6 +45,11 @@ export class GateUpdatesService {
     private readonly pairing: GatePairingService,
     private readonly emitter: EventEmitter2,
   ) {}
+
+  /** The next event knows nothing of this run, and could activate a stage. */
+  onModuleDestroy() {
+    this.closing.abort();
+  }
 
   state(): GateUpdates {
     return {
@@ -149,7 +156,10 @@ export class GateUpdatesService {
     gate: Gate,
     offer: GateUpdateOffer,
   ): Promise<GateUpdateError | null> {
-    const deadline = AbortSignal.timeout(GATE_UPDATE_TIMEOUT_MS);
+    const deadline = AbortSignal.any([
+      AbortSignal.timeout(GATE_UPDATE_TIMEOUT_MS),
+      this.closing.signal,
+    ]);
     const body = readGateUpdate(gateFilesDir(), gate.board!);
     if (!body) return 'invalid';
     // After this gate reads as updating, so an activation is either refused

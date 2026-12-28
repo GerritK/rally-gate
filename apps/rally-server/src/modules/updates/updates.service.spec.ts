@@ -300,6 +300,16 @@ describe('UpdatesService', () => {
     );
   });
 
+  it('gives up when an event is opened meanwhile', async () => {
+    release('v0.5.0');
+    await service.findUpdate();
+    service.start();
+    service.onModuleDestroy();
+    expect(await finished()).toBe('updateDownloadFailed');
+    expect(emit).not.toHaveBeenCalled();
+    expect(existsSync(join(programDir, 'current.json'))).toBe(false);
+  });
+
   it('updates although a running event needs a newer version', async () => {
     release('v0.6.0');
     await service.findUpdate();

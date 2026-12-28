@@ -194,8 +194,8 @@ Nothing is typed on a gate (`development-roadmap.md` "Zero-config gates").
   a paired gate id shows as "key changed"; the old key stays valid until it
   is accepted. A gate added by hand is a roster entry only: the real one
   behind it still pairs.
-- Pairing and the waiting gates are in memory only: a server restart (an
-  event switch too) closes pairing, and a waiting gate sends its key again
+- Pairing and the waiting gates are in memory only: a server restart or an
+  event switch closes pairing, and a waiting gate sends its key again
   once it reopens.
 - **A waiting gate stays refused**, so its detections stay on the gate and
   arrive once it is approved: the ESP32 keeps its detections in flash, a Pi in

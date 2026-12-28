@@ -44,6 +44,10 @@ A missing stage is a 404 via `StagesService.findOneOrFail`; don't hand-roll the 
 
 **Every refusal is coded**: `throw new ConflictException(apiError(ApiErrorCode.X, 'English message', params))` (`src/common/api-error.ts`). The dashboard shows `errors.<code>` from its locales, never the English message — a new code needs its text in `apps/web`'s `en.json`/`de.json` (`i18n-keys.spec.ts` checks).
 
+## Switching events
+
+**A switch closes the Nest app and boots the next one in the same process** (`main.ts`), so nothing ends by itself any more: a timer, socket, download or other work a service starts must stop in its `onModuleDestroy`, or it goes on beside the next event with a closed database. A promise nobody awaits needs a `catch`: a rejection ends the whole server. State kept in a module instead of a provider survives the switch. `npm run test:rig` switches with gates connected.
+
 ## TypeORM entities
 
 - **Clearing a column means `null`, never `undefined`.** `save()` skips `undefined` properties and writes `null` as SQL NULL. Type nullable columns as `T | null`.

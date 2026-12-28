@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -26,13 +27,23 @@ import { ensureWindowsFirewall } from './windows-firewall';
  */
 const WEB_DIST = join(__dirname, '..', '..', 'web', 'dist');
 
-async function bootstrap() {
+/** What start.js says about the start of this process, not about a boot into
+ *  another event later on. */
+const FIRST_BOOT_ENV = [
+  'LOBBY',
+  'OPEN_BROWSER',
+  'RALLY_GATE_NOT_STARTED',
+  'RALLY_GATE_TRIAL',
+];
+
+/** Once per open event: a switch closes the app and boots the next one. */
+async function boot() {
   // Before any port is bound: the reservation it makes is refused for a port
   // in use. Waits on the UAC prompt only on the first start, never fails.
   // Not on a version's trial (start.js): waiting for a click could fail it, and
-  // opening an event starts the server again anyway.
+  // opening an event boots again anyway.
   if (!process.env.RALLY_GATE_TRIAL) await ensureWindowsFirewall();
-  // A restart straight into an event this version can't open ends in the
+  // A boot straight into an event this version can't open ends in the
   // lobby, which says why: exiting would leave no dashboard to say it.
   const notOpened = startsInLobby() ? null : await prepareCurrentEvent();
   const lobby = startsInLobby() || notOpened !== null;
@@ -101,17 +112,34 @@ async function bootstrap() {
     const file = basename(String(app.get(DataSource).options.database));
     console.log(`Event: ${eventName(file)}`);
   }
-  app.get(EventEmitter2).once('app.restart', () => {
-    // A moment for the response to the switch request to reach the browser.
-    setTimeout(() => {
-      void app.close().finally(() => process.exit(RESTART_EXIT_CODE));
-    }, 200);
+  // A moment for the response to the request to reach the browser.
+  const answered = () => delay(200);
+  const bus = app.get(EventEmitter2);
+  bus.once('app.restart', () => {
+    void answered()
+      .then(() => app.close())
+      .finally(() => process.exit(RESTART_EXIT_CODE));
+  });
+  bus.once('event.switched', () => {
+    void answered()
+      .then(() => app.close())
+      .then(() => {
+        for (const name of FIRST_BOOT_ENV) delete process.env[name];
+        return boot();
+      })
+      .catch(stop);
   });
   if (process.env.OPEN_BROWSER === '1') {
     openBrowser(url);
   }
 }
-void bootstrap();
+boot().catch(stop);
+
+/** Never half a server: whoever started this one sees that it has ended. */
+function stop(err: unknown): void {
+  console.error(err);
+  process.exit(1);
+}
 
 function openBrowser(url: string): void {
   const [command, args]: [string, string[]] =

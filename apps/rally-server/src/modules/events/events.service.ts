@@ -146,7 +146,10 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.reprocessTimer = setInterval(() => {
-      void this.reprocessPending();
+      // The event may be closed underneath it.
+      this.reprocessPending().catch((err: unknown) =>
+        this.logger.warn(`Retrying detections stopped: ${String(err)}`),
+      );
     }, REPROCESS_INTERVAL_MS);
   }
 

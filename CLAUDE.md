@@ -112,7 +112,7 @@ Gate hardware (or SimulatedAdapter)
 
 **`Gate` is identity, `GateAssignment` is the plan.** A `Gate` (id, name, heartbeat, capabilities) auto-creates from its first heartbeat, once the gate is paired (`docs/auth.md` "Gates"). A `GateAssignment` is (gate, stage, role, splitIndex, active): a gate may be planned on many stages, but exactly one assignment per gate is active, and that one decides what a detection means. `StageRun`/`StageSplit` snapshot `stageId`, so reassigning a gate never rewrites history.
 
-**One database = one event.** No `Event` entity: the SQLite file is the event, and saving or transferring one is copying it. Switching events in the standalone package restarts the process (`deploy/standalone/start.js`). A laptop and a Pi run the same package (`docs/deployment-modes.md`).
+**One database = one event.** No `Event` entity: the SQLite file is the event, and saving or transferring one is copying it. Switching events closes the Nest app and boots the next one in the same process (`apps/rally-server/src/main.ts`). A laptop and a Pi run the same package (`docs/deployment-modes.md`).
 
 ### Timing correctness beats everything
 

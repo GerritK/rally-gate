@@ -42,8 +42,8 @@ export enum GateLogin {
  * The gates' keys and pairing (`docs/auth.md` "Gates"). Keys live in
  * `gate-keys.json` next to `organiser.json`, outside the event, so an approved
  * gate logs in to every event on this server. Pairing and the waiting gates
- * are memory only: a restart closes pairing, and a waiting gate sends its key
- * again once it reopens.
+ * are memory only: a restart or an event switch closes pairing, and a waiting
+ * gate sends its key again once it reopens.
  */
 @Injectable()
 export class GatePairingService implements OnModuleInit {

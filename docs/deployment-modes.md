@@ -213,7 +213,8 @@ requirement.
 
 The lobby (on starting the package) and Setup's event card create, open,
 delete, download and import events; the app bar always shows which one is
-open. With `DB_PATH` or `npm run dev:server` the event is fixed and the buttons are hidden.
+open. With `DB_PATH` or without `EVENTS_DIR`, as in `npm run dev:server`, the event is fixed and the
+buttons are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby.
 
 - **An event is a `.rallygate` file in `EVENTS_DIR`** (a SQLite database
   under our own extension), and the event list is that folder's contents — no
@@ -232,13 +233,13 @@ open. With `DB_PATH` or `npm run dev:server` the event is fixed and the buttons 
   from `organiser.json`, a login that lasts as long as the lobby); every other
   browser waits on "no event open yet" and opens the event once there is one.
   A gate's detections buffered meanwhile land in the event picked. No lobby
-  with `DB_PATH` or `npm run dev:server`.
+  with `DB_PATH` or without `EVENTS_DIR`.
 - **New never clears anything**: it writes a new file,
   `<date> <name>.rallygate`, fully built (schema and rally details) before
   switching, so a failure leaves the server on the old event. From the lobby
-  it holds only the rally details; the restart's `synchronize` adds the rest.
-- **`current.json`** in the folder names the open file. A restart after a
-  switch (or a crash mid-event, restarted by hand) reopens it without asking.
+  it holds only the rally details; `synchronize` adds the rest on opening.
+- **`current.json`** in the folder names the open file. A switch
+  boots into it, and a start without the lobby (`NO_SCREEN=1`) reopens it.
   A missing or stale pointer falls back to the most recently changed file; an
   empty folder starts the lobby with only New event.
 - **Delete is for good**, the file and its `-wal`/`-shm`/`-journal` side
@@ -270,7 +271,7 @@ open. With `DB_PATH` or `npm run dev:server` the event is fixed and the buttons 
   `eventNeedsNewerVersion`, or `eventNeedsNewerVersionOrCopy` naming the newest
   copy this version can open). **Open the copy** then puts that copy into the
   folder as an event of its own and opens it; the next time it opens the same
-  one, since it holds what was entered since. A restart straight into such an event, or one
+  one, since it holds what was entered since. A start straight into such an event, or one
   whose copy fails, starts the lobby instead, which says why (`notOpened`).
   Only a release refuses: a development build (`v0.4.0-3-gabc1234`, `dev`,
   `unknown`) opens every event, after a copy whenever the version differs. A
@@ -289,13 +290,20 @@ open. With `DB_PATH` or `npm run dev:server` the event is fixed and the buttons 
   computer — a gate's approval and key (`gate-keys.json`), the organiser
   password (`organiser.json`) and the known hardware (`hardware.json`), so
   gates are paired again on the other computer.
-- **Switching is a restart.** The DataSource is injected into every repository
-  at boot and can't be swapped underneath them, so the server exits with code
-  75 and `start.js`, which runs it as a child process, starts it again on the
-  new file. That is also why switching needs the launcher: the dev loop has
-  nothing to restart it. The dashboard polls `GET /api/event` and reloads.
+- **Switching boots a new app in the same process.** The DataSource is injected
+  into every repository at boot and can't be swapped underneath them, so
+  `main.ts` closes the whole Nest app, with its ports, and boots the next one on
+  the new file, with the same checks as a start. What `start.js` said about the first
+  start (`LOBBY`, `RALLY_GATE_NOT_STARTED`, `RALLY_GATE_TRIAL`,
+  `OPEN_BROWSER`) is dropped then. If that boot fails, the process ends with an
+  error, as a failed start does. Exit code 75 is only for another version
+  ("Updating"). The dashboard polls `GET /api/event` and reloads.
+- **Gates reconnect by themselves** after a switch, within seconds. The broker
+  acknowledges what it is still storing before it closes, and takes nothing while
+  no event listens, so such a passing stays on the gate and lands in the next
+  event.
 - **Refused while a stage is `ACTIVE`.** Gates publish at QoS 1 on persistent
-  sessions, so a detection in flight across the restart would be replayed on
+  sessions, so a detection not acknowledged before the switch is replayed on
   reconnect into the *new* event.
 - **Known hardware**: `hardware.json` in the folder remembers every gate this
   computer has seen (id and name — heartbeat, clock offset and capabilities

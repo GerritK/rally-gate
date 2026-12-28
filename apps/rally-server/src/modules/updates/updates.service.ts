@@ -3,6 +3,7 @@ import {
   HttpException,
   Injectable,
   Logger,
+  OnModuleDestroy,
   Optional,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -74,18 +75,24 @@ class UpdateError extends HttpException {
  * again afterwards.
  */
 @Injectable()
-export class UpdatesService {
+export class UpdatesService implements OnModuleDestroy {
   private readonly logger = new Logger(UpdatesService.name);
   /** The one the page has shown, so exactly that one is installed. */
   private release: Release | null = null;
   private progress: UpdateState['progress'] = null;
   private error: ApiErrorBody | null = null;
+  private readonly closing = new AbortController();
 
   constructor(
     private readonly emitter: EventEmitter2,
     /** Only with an event open. */
     @Optional() private readonly dataSource?: DataSource,
   ) {}
+
+  /** Opening an event meanwhile gives up the update. */
+  onModuleDestroy() {
+    this.closing.abort();
+  }
 
   state(): UpdateState {
     const previous = this.previousVersion();
@@ -165,6 +172,7 @@ export class UpdatesService {
     }
     this.progress = { version, step: 'unpack', percent: 100 };
     await unpack(data, versionDir(dir, version));
+    this.closing.signal.throwIfAborted();
     // Again: with an event open, the rally went on during the download.
     this.assertNotInUse();
     this.switchTo(dir, { version, previous: VERSION });
@@ -175,7 +183,7 @@ export class UpdatesService {
     const timer = setTimeout(() => stalled.abort(), STALLED_MS);
     try {
       const res = await fetch(assetUrl(version, file.name), {
-        signal: stalled.signal,
+        signal: AbortSignal.any([stalled.signal, this.closing.signal]),
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       const chunks: Uint8Array[] = [];

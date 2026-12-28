@@ -51,7 +51,7 @@ import {
 export interface EventInfo {
   /** The open event's file name. Null in the lobby. */
   file: string | null;
-  /** What a restart would open: the lobby's "Continue with". */
+  /** What a start would open: the lobby's "Continue with". */
   last: string | null;
   switchable: boolean;
   /** Whether `/update` is there although an event is open. */
@@ -101,7 +101,7 @@ export class EventFilesService {
   /**
    * Builds the new file completely — schema and rally details — before
    * switching, so a failure leaves the server on the event it was running
-   * rather than restarting into a half-made one.
+   * rather than on a half-made one.
    */
   async create({ name, date }: CreateEventDto): Promise<{ file: string }> {
     const dir = await this.switchableDir();
@@ -125,7 +125,7 @@ export class EventFilesService {
     const target = new DataSource({
       type: 'better-sqlite3',
       database: path,
-      // The lobby knows only RallyInfo; the restart's synchronize adds the rest.
+      // The lobby knows only RallyInfo; opening's synchronize adds the rest.
       entities: this.dataSource?.entityMetadatas.map((m) => m.target) ?? [
         RallyInfo,
       ],
@@ -152,7 +152,7 @@ export class EventFilesService {
     if (file === this.currentFile()) {
       return { file };
     }
-    // Here and not only on the restart, so a refusal leaves this event open.
+    // Here and not only on booting, so a refusal leaves this event open.
     await prepareEventFile(dir, file);
     return this.switchTo(dir, file);
   }
@@ -355,7 +355,7 @@ export class EventFilesService {
 
   /**
    * Refused while a stage is live: gates publish at QoS 1 on a persistent
-   * session, so a detection in flight across the restart is replayed on
+   * session, so a detection not acknowledged before the switch is replayed on
    * reconnect — into the *new* event, missing from the one it belongs to.
    */
   private async switchableDir(): Promise<string> {
@@ -373,7 +373,7 @@ export class EventFilesService {
 
   private switchTo(dir: string, file: string): { file: string } {
     writeCurrentEventFile(dir, file);
-    this.emitter.emit('app.restart');
+    this.emitter.emit('event.switched');
     return { file };
   }
 }

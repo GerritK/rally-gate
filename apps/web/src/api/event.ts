@@ -20,7 +20,7 @@ export interface EventFile {
 export interface EventInfo {
   /** The open event's file name. Null in the lobby. */
   file: string | null;
-  /** What a restart would open: the lobby's "Continue with". */
+  /** What a start would open: the lobby's "Continue with". */
   last: string | null;
   /** False when the event is fixed by config (DB_PATH, dev loop). */
   switchable: boolean;
@@ -100,8 +100,7 @@ export async function switchEvent(
 }
 
 /**
- * Switching restarts the server, so the request answers before the new event
- * is open. Resolves once the server is back on `file`.
+ * The request answers before the switch, and the server is gone for a moment. Resolves once the server is back on `file`.
  */
 async function waitForEvent(file: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -113,7 +112,7 @@ async function waitForEvent(file: string): Promise<void> {
       if (err instanceof ApiError && err.code === ApiErrorCode.LOGIN_REQUIRED) {
         return;
       }
-      // still restarting
+      // still switching
     }
   }
   throw new Error(t('setup.serverNotBack', { file }));

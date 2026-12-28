@@ -39,7 +39,7 @@ describe('NO_SCREEN', () => {
   });
 
   describe('start.js', () => {
-    /** LOBBY as the server sees it on its first start and after a switch. */
+    /** LOBBY as the server sees it on its first start and after exit code 75. */
     function lobbyOnStarts(): string[] {
       const server = join(dir, 'rally-server/dist');
       mkdirSync(server, { recursive: true });

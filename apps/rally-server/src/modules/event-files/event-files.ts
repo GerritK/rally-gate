@@ -10,9 +10,7 @@ import { join } from 'node:path';
 
 /**
  * The exit code that asks `deploy/standalone/start.js` to start the server
- * again. Switching events is a restart, because TypeORM's DataSource is wired
- * into every repository at boot and can't be swapped underneath them. Keep in
- * step with start.js.
+ * again, as another version. Keep in step with start.js.
  */
 export const RESTART_EXIT_CODE = 75;
 
@@ -32,8 +30,7 @@ export interface EventFile {
 
 /**
  * The folder of event files, or null when the event is fixed by config:
- * `DB_PATH`, or a server not started by the standalone launcher — which is
- * the only thing that restarts it after a switch.
+ * `DB_PATH`, or no folder given, as with `npm run dev:server`.
  */
 export function eventsDir(): string | null {
   return process.env.DB_PATH ? null : process.env.EVENTS_DIR || null;
@@ -59,8 +56,8 @@ export function listEventFiles(dir: string): EventFile[] {
 
 /**
  * Whether to boot without an event, for the organiser to pick one: asked for
- * by the launcher on the first start only (a restart into a switched event
- * must not stop there), or nothing to open. Never with the event fixed by
+ * by the launcher on the first start only (a boot into a switched event
+ * must not stop there, see main.ts), or nothing to open. Never with the event fixed by
  * config.
  */
 export function startsInLobby(): boolean {

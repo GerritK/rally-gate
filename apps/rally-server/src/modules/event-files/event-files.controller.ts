@@ -32,7 +32,7 @@ export class EventFilesController {
     return this.eventFilesService.info();
   }
 
-  /** Both switch by restarting the server; the client polls `GET /event`. */
+  /** Both answer before the switch; the client polls `GET /event`. */
   @Post()
   @HttpCode(202)
   create(@Body() body: CreateEventDto) {

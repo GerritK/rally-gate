@@ -196,8 +196,8 @@ One line each; the linked doc has the detail. History is in git.
   event wizard) — low priority, re-entering them per event is acceptable.
 - **Renaming an event file** after a rally rename. The file name is fixed at
   creation; the app bar shows the rally name, so it rarely matters. If built:
-  an explicit action, never on saving the details (that would restart the
-  server over a typo); the open file is locked on Windows.
+  an explicit action, never on saving the details (that would close and
+  reopen the event over a typo); the open file is locked on Windows.
 - **NFC stop control for beam-only finishes** — the driver taps the entry's
   NFC sticker at an ESP32 gate at the stop control, where cars halt well past the flying finish, so
   the tap names the car instead of a marshal. A new role: on a
