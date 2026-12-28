@@ -18,12 +18,11 @@ export interface EventFile {
 }
 
 export interface EventInfo {
-  /** The open event: a file name, or the Postgres database name. Null in
-   *  the lobby. */
+  /** The open event's file name. Null in the lobby. */
   file: string | null;
   /** What a restart would open: the lobby's "Continue with". */
   last: string | null;
-  /** False when the event is fixed by config (DB_PATH, Postgres, dev loop). */
+  /** False when the event is fixed by config (DB_PATH, dev loop). */
   switchable: boolean;
   /** Whether updates are offered here too, not only in the lobby. */
   updatesInEvent: boolean;

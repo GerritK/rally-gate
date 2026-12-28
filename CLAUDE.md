@@ -6,11 +6,11 @@ Rally Gate: open, modular timing and event management for RC rally events. Backg
 
 This file holds what spans projects. **Each project has its own `CLAUDE.md` — read it before changing anything there**, including when only planning a change:
 
-- `apps/rally-server/CLAUDE.md` — **before any entity, DTO or event-handler change**: TypeORM column types valid in both drivers, `null` not `undefined`, DTO whitelist and server-owned fields, `@OnEvent` swallows errors, `/api` prefix, rolldown bundle pitfalls
+- `apps/rally-server/CLAUDE.md` — **before any entity, DTO or event-handler change**: `null` not `undefined`, explicit column types, DTO whitelist and server-owned fields, `@OnEvent` swallows errors, `/api` prefix, rolldown bundle pitfalls
 - `apps/web/CLAUDE.md` — tests only for plain `.ts` modules (`node --test`), shared components and clock, Vuetify-only, time-only corrections, PDF fonts, Vite `optimizeDeps`
 - `packages/ui/CLAUDE.md` — theme and defaults, self-hosted fonts, no build step, keep it out of `optimizeDeps`
 - `apps/gate/CLAUDE.md` — gate-agent and gate-config: two units, one package; `FIELDS` is the contract and the security boundary, `DecoderAdapter`, why the MQTT session options matter, OS calls only in `system.ts`, `node:test`
-- `deploy/CLAUDE.md` — installer assumptions no test checks, the Postgres `127.0.0.1` binding, chrony setup
+- `deploy/CLAUDE.md` — installer assumptions no test checks, chrony setup
 - `firmware/esp32-gate/CLAUDE.md` — PlatformIO commands; shares the MQTT payloads with gate-agent
 
 The "why" lives in `docs/` — read the relevant one first:
@@ -18,7 +18,7 @@ The "why" lives in `docs/` — read the relevant one first:
 - `architecture.md` — event pipeline, gate discovery, clock offset, server discovery, gate assignment, no server → gate commands
 - `event-model.md` — `DetectionEvent`/`StageRun`/`StageSplit`, notional times, start order
 - `decoder-adapters.md` — adapters, hardware, gate clock policy
-- `deployment-modes.md` — standalone vs headless, one database per event
+- `deployment-modes.md` — the standalone package on a laptop and a Pi, one database per event
 - `api.md` — REST/SSE endpoints
 - `auth.md` — roles, invitations, organiser login, gate keys and pairing, gate-config passes
 - `frontend-structure.md` — routes and nav of `apps/web`
@@ -56,15 +56,13 @@ npm run dev:gate-config      # gate config API on :57439
 npm run dev:gate-config-web  # its page on :57449
 ```
 
-Packages and headless:
+Packages:
 ```bash
 node scripts/package-standalone.js   # standalone package for this OS -> dist-standalone/ (build shared, rally-server, web first)
 node scripts/package-gate.js         # Pi gate package -> dist-gates/ (build shared, gate first); scripts/sign-release.js signs, docs/updates.md
-docker compose -f deploy/docker-compose.yml up                                       # headless, Postgres
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up      # + simulated gate-agents
 ```
 
-CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → server lint:check → all workspace tests → build → test rig), `firmware` (PlatformIO tests and build), `headless-stack` (boots the compose stack against Postgres). `standalone.yml` builds and smoke-tests the packages on tags and releases them only if CI passes on the tag. **Keep master green**: development Pis install `curl | bash` off master, and every release is cut from it. Users install from the latest release, whose installers are pinned to its tag.
+CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → server lint:check → all workspace tests → build → test rig), `firmware` (PlatformIO tests and build). `standalone.yml` builds and smoke-tests the packages on tags and releases them only if CI passes on the tag. **Keep master green**: development Pis install `curl | bash` off master, and every release is cut from it. Users install from the latest release, whose installers are pinned to its tag.
 
 ## Working rules
 
@@ -75,7 +73,7 @@ CI (`.github/workflows/ci.yml`): `verify` (build shared → format:check → ser
 - **One name per concept, from enum to screen**: enum value, column, endpoint and UI label say the same thing (not `CANCELLED` / `retired` / `retire` / "DNF"). When the UI term changes, rename the rest in the same commit while the rule above still allows it.
 - **A setting needs a field in Setup and a decision only the organiser can make**; technical calibration is a constant in `packages/shared` (`docs/design-system.md` "Editing"). No setting key without its field.
 - **Past ~800 lines, split before adding the next feature**: a page along its cards, a service along its topics. A trigger to look, not a lint.
-- **Deliberately absent, don't reintroduce unasked:** Nx/Turborepo (plain npm workspaces suffice), a separate simulator service (it's `SimulatedAdapter`), a Mosquitto/NATS container (Aedes is embedded in both modes), a Dockerfile for a real gate (it needs raw GPIO/USB, runs under systemd; `apps/gate/Dockerfile` is the simulator for `docker-compose.dev.yml` only), YAML gate/stage config (gates self-register, assignments come from the dashboard), a multi-tenant `Event` table (see below).
+- **Deliberately absent, don't reintroduce unasked:** Nx/Turborepo (plain npm workspaces suffice), a separate simulator service (it's `SimulatedAdapter`), a separate MQTT broker (Aedes is embedded) or database server (the event is a file), YAML gate/stage config (gates self-register, assignments come from the dashboard), a multi-tenant `Event` table (see below).
 
 ## Ports
 
@@ -114,7 +112,7 @@ Gate hardware (or SimulatedAdapter)
 
 **`Gate` is identity, `GateAssignment` is the plan.** A `Gate` (id, name, heartbeat, capabilities) auto-creates from its first heartbeat, once the gate is paired (`docs/auth.md` "Gates"). A `GateAssignment` is (gate, stage, role, splitIndex, active): a gate may be planned on many stages, but exactly one assignment per gate is active, and that one decides what a detection means. `StageRun`/`StageSplit` snapshot `stageId`, so reassigning a gate never rewrites history.
 
-**One database = one event.** No `Event` entity: the SQLite file (or Postgres database) is the event, and saving or transferring one is copying it. Switching events in the standalone package restarts the process (`deploy/standalone/start.js`). **Deployment is a config switch, not a fork**: `DB_TYPE=sqlite` (default, standalone) or `postgres` (headless), picked in `apps/rally-server/src/config/database.config.ts`.
+**One database = one event.** No `Event` entity: the SQLite file is the event, and saving or transferring one is copying it. Switching events in the standalone package restarts the process (`deploy/standalone/start.js`). A laptop and a Pi run the same package (`docs/deployment-modes.md`).
 
 ### Timing correctness beats everything
 

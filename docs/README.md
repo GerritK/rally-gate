@@ -31,7 +31,7 @@ changing the code. Commands and the codebase's standing rules are in the root
 | [event-model.md](event-model.md) | detections, stage runs, splits, DNF/DNS, notional times, penalties, start order and slots |
 | [api.md](api.md) | REST endpoints and the live stream |
 | [auth.md](auth.md) | roles, invitations, organiser login, gate keys and pairing |
-| [deployment-modes.md](deployment-modes.md) | standalone and headless, event files, time sync |
+| [deployment-modes.md](deployment-modes.md) | the server on a laptop and a Pi, event files, time sync |
 | [decoder-adapters.md](decoder-adapters.md) | light barrier, transponder loop, buzzer, wiring, gate clock policy |
 | [gate-config-ui.md](gate-config-ui.md) | the settings page on a gate, Wi-Fi and hotspot |
 | [esp32-gate.md](esp32-gate.md) | the ESP32 NFC gate: hardware, firmware, flashing |

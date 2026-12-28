@@ -47,12 +47,9 @@ A missing stage is a 404 via `StagesService.findOneOrFail`; don't hand-roll the 
 ## TypeORM entities
 
 - **Clearing a column means `null`, never `undefined`.** `save()` skips `undefined` properties and writes `null` as SQL NULL. Type nullable columns as `T | null`.
-- **Every `T | null` column needs an explicit `type:`.** Without one, reflect-metadata collapses any written union — `string | null` included — to `Object`, and the entity fails at startup. Only a bare `foo?: string` is exempt.
-- **That `type:` must be valid in both drivers.** `'datetime'` is sqlite-only, `'timestamp'` Postgres-only. For timestamps use the `Date` constructor: `{ type: Date, nullable: true }`. Patterns: `stage-run.entity.ts`, `entry.entity.ts`.
+- **Every `T | null` column needs an explicit `type:`.** Without one, reflect-metadata collapses any written union — `string | null` included — to `Object`, and the entity fails at startup. Only a bare `foo?: string` is exempt. For timestamps it is the `Date` constructor: `{ type: Date, nullable: true }`. Patterns: `stage-run.entity.ts`, `entry.entity.ts`.
 
-A Postgres-invalid type hides: `DataSource.initialize()` connects before it builds metadata, so it can only fail with Postgres reachable — never in the SQLite dev loop, and in Docker as a crash-loop. Guards: `src/config/entity-column-types.spec.ts` (checks both drivers, no database) and CI's `headless-stack` job. **After changing a column type, also run `docker compose -f deploy/docker-compose.yml up` if you have Docker.**
-
-`synchronize: true` on both drivers — no migrations.
+`synchronize: true` — no migrations.
 
 ## Event handlers and the rule engine
 

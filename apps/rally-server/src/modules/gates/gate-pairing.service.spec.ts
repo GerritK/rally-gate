@@ -21,7 +21,7 @@ describe('GatePairingService', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'gate-keys-'));
-    process.env = { ...env, CONFIG_DIR: dir };
+    process.env = { ...env, EVENTS_DIR: dir };
   });
   afterAll(() => (process.env = env));
 

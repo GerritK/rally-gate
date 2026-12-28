@@ -1,27 +1,21 @@
-# Deployment Modes
+# Deployment
 
-One codebase, two ways to run `rally-server`, switched by config
-(`DB_TYPE`, see `apps/rally-server/src/config/database.config.ts`):
+`rally-server` runs as the standalone package: SQLite, nothing external to
+install, UI in a browser; no Electron.
 
-1. **Standalone / laptop** — SQLite, nothing external to install, UI in a
-   browser; no Electron. On Windows it opens its ports in the firewall on
-   first start (one UAC prompt), as port rules limited to the local subnet —
-   Windows' own "allow node.exe" rule breaks under nvm-windows symlinks.
-2. **Headless** — `deploy/docker-compose.yml` with Postgres, managed through the
-   same web UI. No installer uses it any more: a Pi runs the standalone package
-   ("On a Raspberry Pi").
+- **On a laptop**, started by hand. This comes first: most clubs will run the
+  event from a laptop they already have. It gets the polish (packages,
+  first-start experience, Windows and macOS quirks) and is what a feature is
+  tried on first. On Windows it opens its ports in the firewall on first start
+  (one UAC prompt), as port rules limited to the local subnet — Windows' own
+  "allow node.exe" rule breaks under nvm-windows symlinks.
+- **On a Raspberry Pi** without a screen, as a systemd unit ("On a Raspberry
+  Pi"). The same package and the same web UI.
 
-**Standalone on a laptop is the primary mode**: most clubs will run the
-event from a laptop they already have. It gets the polish (packages,
-first-start experience, Windows and macOS quirks) and is what a feature is
-tried on first. Headless keeps working — CI boots it against Postgres — but
-a gap there is lower priority, and nothing should be designed around it.
-
-In both, the MQTT broker, the time server and mDNS discovery run inside
-rally-server, so **a gate never needs to know which kind of machine the server
-is**. rally-server also serves the built dashboard on its API port; the
-frontend calls a relative `/api`, so nothing needs the server's address at
-build time.
+The MQTT broker, the time server and mDNS discovery run inside rally-server, so
+**a gate never needs to know which kind of machine the server is**. rally-server
+also serves the built dashboard on its API port; the frontend calls a relative
+`/api`, so nothing needs the server's address at build time.
 
 ## Standalone packages
 
@@ -211,15 +205,15 @@ or chrony isn't syncing.
 
 ## One database = one event
 
-`DB_PATH` (SQLite) / `DB_NAME` (Postgres) is the event (root `CLAUDE.md`;
-`pg_dump` to copy a Postgres one). An `Event` entity would only pay off with
-several events live in one server at once, which isn't the requirement.
+The SQLite file is the event (root `CLAUDE.md`). An `Event` entity would
+only pay off with several events live in one server at once, which isn't the
+requirement.
 
 ### New / open event
 
 The lobby (on starting the package) and Setup's event card create, open,
-delete, download and import events; the app bar always shows which one is open. Standalone only (a Pi included) —
-with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
+delete, download and import events; the app bar always shows which one is
+open. With `DB_PATH` or `npm run dev:server` the event is fixed and the buttons are hidden.
 
 - **An event is a `.rallygate` file in `EVENTS_DIR`** (a SQLite database
   under our own extension), and the event list is that folder's contents — no
@@ -238,7 +232,7 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   from `organiser.json`, a login that lasts as long as the lobby); every other
   browser waits on "no event open yet" and opens the event once there is one.
   A gate's detections buffered meanwhile land in the event picked. No lobby
-  with `DB_PATH`, Postgres or `npm run dev:server`.
+  with `DB_PATH` or `npm run dev:server`.
 - **New never clears anything**: it writes a new file,
   `<date> <name>.rallygate`, fully built (schema and rally details) before
   switching, so a failure leaves the server on the old event. From the lobby
@@ -263,7 +257,7 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   keeps them unless asked ("Delete with backups"), since a wrong Delete is one
   reason to need them, and nothing removes them by age. A failed backup is an
   error in the console and never keeps a stage or the rally from closing. None
-  with `DB_PATH` or Postgres. Same disk, so it doesn't replace Download.
+  with `DB_PATH`. Same disk, so it doesn't replace Download.
 - **The version that last opened an event is stored in the file** (table
   `opened_with`), read before TypeORM connects, because `synchronize` changes
   the tables right then and an older version may not read them afterwards
@@ -281,7 +275,7 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   Only a release refuses: a development build (`v0.4.0-3-gabc1234`, `dev`,
   `unknown`) opens every event, after a copy whenever the version differs. A
   file last opened by a build without a version number is never refused
-  either. With `DB_PATH` or Postgres none of this happens.
+  either. With `DB_PATH` none of this happens.
 - **Import** (organiser only) puts a `.rallygate` file into the folder,
   listed but not opened (opening is a switch). Checked in a temp file before
   it lands there: at most 100 MB (413 `importTooLarge`), a SQLite file with
@@ -312,6 +306,3 @@ with `DB_PATH` or Postgres the event is fixed and the buttons are hidden.
   `GATE_ID`, so a gate given a new id is a new entry. First started without
   the file, it is seeded from the open event's gates. A plain file so a club
   can copy it to a second laptop.
-
-Switching under Postgres would need `CREATE DATABASE`; Docker's restart
-policy would already do the restart. Not built (`development-roadmap.md`).

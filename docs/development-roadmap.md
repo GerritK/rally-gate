@@ -7,8 +7,8 @@
   runs on a laptop or a Pi — and reconfiguring one happens in `gate-config`,
   never by re-running the installer. Check any new gate-side work against this
   rather than adding another install prompt.
-- **The laptop comes first.** Standalone is the primary mode
-  (`deployment-modes.md`); a server on a Pi is supported, not prioritised.
+- **The laptop comes first** (`deployment-modes.md`); a server on a Pi is
+  supported, not prioritised.
 - **A small known bug isn't parked here.** What a few lines fix is fixed
   when found; a timing error never waits in a list. Before every release
   tag, go through Next and look for what has grown double or contradictory
@@ -66,13 +66,14 @@ One line each; the linked doc has the detail. History is in git.
   (`gate-config-ui.md`). Shutdown not yet tried on a Pi.
 - **Gate health:** chrony state and versions in the heartbeat, "Shut down
   all gates" (`architecture.md`). Not yet tried on a Pi.
-- **Deployment:** SQLite standalone and Postgres headless, Pi installers,
-  standalone packages built in CI, new / open event, known gates
+- **Deployment:** one standalone package for laptops and a server on a Pi,
+  built in CI, Pi installers, new / open event, known gates
   (`deployment-modes.md`); ESP32 gate images on every release, flashed from
   the browser (`esp32-gate.md` "Installing").
 - **English and German** in both web UIs, PDFs included (`api.md` for
   server error codes).
-- **CI:** build, format, lint, tests, headless stack against Postgres.
+- **CI:** build, format, lint, tests, test rig; the packages
+  installed, updated and rolled back (`deployment-modes.md`).
 
 ## Next
 
@@ -114,8 +115,7 @@ One line each; the linked doc has the detail. History is in git.
 - **Updates from the dashboard** — the server from GitHub, then the gates from
   the server, since rally WiFi is closed. Never automatic, tagged releases
   only. Built for the server (laptop and Pi), Pi gates and ESP32 gates. Left:
-  removing Docker and Postgres (`updates.md` "Getting there"), and the tries on
-  real hardware (there, "To be tried on hardware first").
+  the tries on real hardware (`updates.md` "To be tried on hardware first").
 - **Gate supply voltage** — optional `supplyVoltage` + `supplyWarnBelow` in
   the heartbeat, the dashboard compares. The threshold lives on the gate
   (gate-config), since the battery is gate hardware like `BEAM_EDGE` — no
@@ -183,7 +183,7 @@ One line each; the linked doc has the detail. History is in git.
   gates. A checkbox also clears the entries; kept entries go back to
   Registered, as the trial's check-in says nothing about the real one. It
   destroys evidence, so: refused while a stage is active, confirmed by typing
-  the rally name, and in standalone mode the event file is copied aside
+  the rally name, and the event file is copied aside
   first (one database = one event makes that a file copy). Emits an event so
   open dashboards reload. Overlaps with carrying entries/stages over (below):
   a reset is the same-file version of it.
@@ -192,8 +192,7 @@ One line each; the linked doc has the detail. History is in git.
   automatically by stage state), and finisher announcements. Thoughts only,
   not a plan: `ideas/output-devices.md`.
 - **Carrying entries/stages over** into a new event (the useful part of an
-  event wizard) — low priority, re-entering them per event is acceptable — and
-  new/open event under Postgres (`deployment-modes.md`).
+  event wizard) — low priority, re-entering them per event is acceptable.
 - **Renaming an event file** after a rally rename. The file name is fixed at
   creation; the app bar shows the rally name, so it rarely matters. If built:
   an explicit action, never on saving the details (that would restart the

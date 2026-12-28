@@ -20,9 +20,9 @@ import { portClashHint } from './port-owner';
 import { ensureWindowsFirewall } from './windows-firewall';
 
 /**
- * Built frontend, served by this process so a headless deployment has a UI
- * on the same port as the API. Resolved relative to the compiled output, so
- * it lands on `apps/web/dist` both in the repo and in the Docker image.
+ * Built frontend, served by this process on the same port as the API.
+ * Resolved relative to the compiled output, so it lands on `web/dist` both in
+ * the repo and in the standalone package.
  */
 const WEB_DIST = join(__dirname, '..', '..', 'web', 'dist');
 
@@ -96,7 +96,7 @@ async function bootstrap() {
   if (lobby) {
     if (notOpened) console.error(notOpened.message);
     console.log('No event is open yet. Choose one in the browser.');
-  } else if (process.env.DB_TYPE !== 'postgres') {
+  } else {
     // The name only: where the files live is nobody's business at a rally.
     const file = basename(String(app.get(DataSource).options.database));
     console.log(`Event: ${eventName(file)}`);

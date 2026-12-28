@@ -1,5 +1,6 @@
 // Stamps the build's version into dist/version.js, replacing tsc's output of
-// src/version.ts. Docker builds have no .git, so RALLY_GATE_VERSION wins.
+// src/version.ts. RALLY_GATE_VERSION wins: a release sets it to its tag
+// (standalone.yml).
 const { execFileSync } = require('node:child_process');
 const { writeFileSync } = require('node:fs');
 const { join } = require('node:path');

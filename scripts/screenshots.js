@@ -330,7 +330,6 @@ async function main() {
     cwd: path.join(ROOT, 'apps/rally-server'),
     env: {
       ...process.env,
-      DB_TYPE: 'sqlite',
       DB_PATH: dbPath,
       MQTT_PORT: String(MQTT_PORT),
       MDNS_DISABLE: '1',

@@ -102,7 +102,6 @@ describe('UpdatesService', () => {
       RALLY_GATE_LAUNCHER: 'v0.4.0',
     };
     delete process.env.DB_PATH;
-    delete process.env.DB_TYPE;
     files = {};
     github = createServer((req, res) => {
       const file = files[req.url!];

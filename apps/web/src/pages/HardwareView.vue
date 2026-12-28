@@ -80,7 +80,7 @@ const gateDialogOpen = ref(false);
 const gateDraft = ref({ id: '', name: '' });
 const confirm = useConfirm();
 const router = useRouter();
-/** Null when this server keeps no per-computer list (DB_PATH, Postgres). */
+/** Null when this server keeps no per-computer list (DB_PATH, dev loop). */
 const knownGates = ref<KnownGate[] | null>(null);
 
 const confirmingPowerOff = ref(false);

@@ -135,8 +135,8 @@ a shakedown, where every run survives, the fastest finished one.
 
 `attempt` is an explicit counter rather than a creation timestamp because
 `@CreateDateColumn` stores only seconds on sqlite, and `startTime` is editable.
-Application-set `Date`s keep milliseconds on both drivers —
-`timestamp-precision.spec.ts` pins that against real sqlite.
+Application-set `Date`s keep milliseconds —
+`timestamp-precision.spec.ts` pins that.
 
 `status` is derived on read, never stored (`deriveStageRunStatus`): `FINISHED`
 once `finishTime` is set, otherwise `STARTED`, or `DNF` once

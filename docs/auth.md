@@ -120,9 +120,8 @@ A login is a **device with a role**, not a person with a password.
 - **On the server machine itself** (`localhost`, checked on the socket
   address, never a header) the browser is always the organiser. That covers
   the standalone laptop with no password at all.
-- **From elsewhere** (a server on a Pi, headless, or a second laptop): one organiser password,
-  hashed in `organiser.json` next to the event files, like `hardware.json`
-  (headless: `CONFIG_DIR`, a volume in `deploy/docker-compose.yml`).
+- **From elsewhere** (a server on a Pi, or a second laptop): one organiser password,
+  hashed in `organiser.json` next to the event files, like `hardware.json`.
 - **In the lobby** (standalone, before an event is open,
   `deployment-modes.md` "New / open event") devices and invitations don't
   exist yet: the organiser only, by this computer or by the password, kept in
@@ -132,7 +131,7 @@ A login is a **device with a role**, not a person with a password.
   database): after switching events, from Setup or the lobby, that device
   logs in again. The server machine itself never needs to.
 - **First start:** while no password exists, the server logs a setup link as a
-  terminal QR code (installer output, `journalctl`, `docker logs`); scan it,
+  terminal QR code (installer output, `journalctl`); scan it,
   set the password on the phone. The link works until a password is set. A
   standalone server logs it only with `NO_SCREEN=1`, then in the lobby too, so
   the phone can create the first event; a laptop is its own organiser and
@@ -141,10 +140,8 @@ A login is a **device with a role**, not a person with a password.
 - **Forgotten password:** on a laptop, set a new one there. On a Pi,
   `rally-gate-reset-admin` over SSH prints a new setup QR, offline too: the
   installer's one-line script that runs the installed package's `reset-admin.js`
-  as the service user with the unit's `EVENTS_DIR`. Headless, `npm run
-  reset-admin` (or via `docker exec`), with the server's own `CONFIG_DIR` and its
-  user, or it writes an `organiser.json` the server never reads or can't replace. No email reset;
-  the rally is offline.
+  as the service user with the unit's `EVENTS_DIR`. In development it is
+  `npm run reset-admin`. No email reset; the rally is offline.
 - A co-organiser gets an invitation with the Organiser role, so only one
   person ever knows the password.
 
@@ -193,7 +190,7 @@ Nothing is typed on a gate (`development-roadmap.md` "Zero-config gates").
   approval** (at most 20, the rest refused), and the organiser accepts or
   rejects each with a click; a rejected one stays refused until pairing is
   opened again. The server keeps the keys in `gate-keys.json` next to
-  `organiser.json` (headless: `CONFIG_DIR`), across events. A changed key on
+  `organiser.json`, across events. A changed key on
   a paired gate id shows as "key changed"; the old key stays valid until it
   is accepted. A gate added by hand is a roster entry only: the real one
   behind it still pairs.
@@ -208,8 +205,8 @@ Nothing is typed on a gate (`development-roadmap.md` "Zero-config gates").
   topic's.
 - Dev only: `GATES_AUTO_ACCEPT=1` on the server keeps pairing open, approves
   every key at once and lets clients without a login publish for any gate
-  (`npm run simulate`, `npm run screenshots`). `npm run dev:server` (its
-  `dev.env`) and `docker-compose.dev.yml` set it. No dashboard switch.
+  (`npm run simulate`, `npm run screenshots`). `npm run dev:server` sets
+  it (its `dev.env`). No dashboard switch.
 
 ## gate-config: a signed pass from the server
 

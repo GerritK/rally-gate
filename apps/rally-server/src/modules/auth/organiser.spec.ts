@@ -15,7 +15,7 @@ describe('organiser password', () => {
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'organiser-'));
-    process.env = { ...env, CONFIG_DIR: dir };
+    process.env = { ...env, EVENTS_DIR: dir };
   });
 
   afterEach(() => {

@@ -2,7 +2,6 @@ import { GateBoard } from '@rally-gate/shared';
 import { readFileSync } from 'fs';
 import { SYSTEM_LEVEL_FILE } from '../paths';
 
-/** Docker hides this file, so a container on a Pi has no board either. */
 export function readBoard(
   modelPath = '/proc/device-tree/model',
 ): GateBoard | undefined {

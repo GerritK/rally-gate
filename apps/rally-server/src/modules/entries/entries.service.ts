@@ -151,8 +151,8 @@ export class EntriesService {
     }
   }
 
-  /** Main classes first, then alphabetical — sorted here, not in SQL, so case
-   * and numbers ("2WD" before "10WD") sort alike on SQLite and Postgres. */
+  /** Main classes first, then alphabetical — sorted here, because
+   * SQLite can't sort numbers in a name ("2WD" before "10WD"). */
   async findAllClasses(): Promise<EntryClass[]> {
     return (await this.classes.find()).sort(
       (a, b) =>

@@ -230,8 +230,7 @@ unexplained jump.
 
 - **DS3231 RTC** — supported by the gate installer (asked interactively). Holds
   the time across power cycles with no network; chrony's `rtcsync` writes the
-  synced time back to it. Wired over I2C, which is one reason gate-agent runs on
-  bare metal rather than in Docker.
+  synced time back to it. Wired over I2C.
 - **GPS with PPS** — optional, per gate, deferred until hardware is on hand. Not
   for accuracy (LAN chrony is already 20-100x better than needed) but because it
   takes the network out of the timing path: a gate with PPS keeps exact time

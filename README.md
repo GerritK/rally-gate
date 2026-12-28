@@ -162,7 +162,7 @@ npm workspaces monorepo, TypeScript throughout:
 
 | | |
 |---|---|
-| `apps/rally-server` | NestJS: REST API, embedded MQTT broker, time server, mDNS, SQLite or PostgreSQL |
+| `apps/rally-server` | NestJS: REST API, embedded MQTT broker, time server, mDNS, SQLite |
 | `apps/web` | Vue 3 + Vuetify dashboard |
 | `apps/gate` | runs on a gate: gate-agent turns sensor readings into detections over MQTT, gate-config is its settings page |
 | `packages/shared` | types shared by all apps |
@@ -181,9 +181,7 @@ npm run simulate -- --gate FINISH_WP1 --transponder 1234567
 npm run dev:web              # dashboard on :57440
 ```
 
-`npm run dev:gate-agent` sends continuous simulated detections instead, and
-`docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up`
-runs the headless stack with simulated gates.
+`npm run dev:gate-agent` sends continuous simulated detections instead.
 
 The standalone package is built with Node.js 24:
 

@@ -13,13 +13,9 @@ import { apiError } from '../../common/api-error';
 import { lanAddresses, mdnsHost } from '../discovery/discovery.service';
 import { eventsDir } from '../event-files/event-files';
 
-/**
- * Outside the event database, so the password survives switching events.
- * Postgres has no events folder, hence `CONFIG_DIR` (a volume in
- * `deploy/docker-compose.yml`).
- */
+/** Outside the event database, so the password survives switching events. */
 export function configDir(): string {
-  return process.env.CONFIG_DIR || eventsDir() || process.cwd();
+  return eventsDir() || process.cwd();
 }
 
 export function organiserFile(): string {

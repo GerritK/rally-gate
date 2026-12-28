@@ -14,10 +14,10 @@ describe('BrokerService acknowledgement', () => {
   });
 
   it('withholds the PUBACK until the detection is stored, so the gate sends it again', async () => {
-    // The database was unreachable for the first delivery (Postgres restarting).
+    // The database refused the first delivery.
     const store = jest
       .fn()
-      .mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
+      .mockRejectedValueOnce(new Error('SQLITE_BUSY'))
       .mockResolvedValue(undefined);
     const events = new EventEmitter2();
     events.on('mqtt.message', store);

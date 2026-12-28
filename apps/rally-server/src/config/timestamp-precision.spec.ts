@@ -20,9 +20,6 @@ import { StageSplit } from '../modules/stage-runs/stage-split.entity';
  * application-set `Date` stores `10:00:00.123` while `@CreateDateColumn`
  * stores `00:07:54`. Easy to get backwards, and alarming if you do, since
  * it reads as "our stage times are second-precision".
- *
- * Runs against in-memory sqlite: `DB_TYPE=postgres` uses `timestamp`, which
- * carries microseconds, so sqlite is the tighter of the two.
  */
 describe('timestamp precision through sqlite', () => {
   let dataSource: DataSource;

@@ -26,7 +26,7 @@ describe('NO_SCREEN', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'no-screen-'));
     process.env = { ...env, EVENTS_DIR: dir };
-    for (const key of ['CONFIG_DIR', 'DB_PATH', 'DB_TYPE', 'LOBBY']) {
+    for (const key of ['DB_PATH', 'LOBBY']) {
       delete process.env[key];
     }
     delete process.env.NO_SCREEN;

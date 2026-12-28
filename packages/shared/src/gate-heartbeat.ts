@@ -25,7 +25,7 @@ export interface GateHeartbeat {
   /** The gate's build (`VERSION`), mirrored onto `Gate.version`. */
   version?: string;
 
-  /** Absent on a developer machine or in the simulator container. Mirrored onto `Gate.board`. */
+  /** Absent on a developer machine. Mirrored onto `Gate.board`. */
   board?: GateBoard;
 
   /** A Pi only: what the installer has set up there (docs/updates.md "On a Pi"). Mirrored onto `Gate.systemLevel`. */

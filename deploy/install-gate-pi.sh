@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
 # Interactive installer for gate-agent on a stock Raspberry Pi OS Lite image.
-# Runs bare-metal (not Docker) so it has direct access to the RTL-SDR/USB
-# decoder and any GPIO sensors — see apps/gate/Dockerfile for why.
 #
 # Usage: curl -fsSL https://github.com/GerritK/rally-gate/releases/latest/download/install-gate-pi.sh | bash
 # Prompts can be skipped by pre-setting the env vars, e.g.:

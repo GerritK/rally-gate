@@ -3,10 +3,9 @@
 How the server, Pi gates and ESP32 gates get a new version without a terminal,
 an SD card or a USB cable.
 
-**Built: steps 1 to 5** of "Getting there": the release, the laptop server, Pi
-gates, ESP32 gates and the server on a Pi. Left: removing Docker and Postgres. No release
-can be made before the keys exist ("Signing keys"), and what no test can show is in
-"To be tried on hardware first".
+**Built:** every step of "Getting there". Releases are signed with the project's
+keys since v0.4.0-rc.2. What no test can show is in "To be tried on hardware
+first".
 
 ## What the organiser does
 
@@ -81,9 +80,9 @@ Versions compare as the git tag: `v1.2.3`, or `v1.2.3-rc.1` (also `alpha`,
 
 ### Signing keys
 
-Made once, by hand. Without both public keys and the secret, nothing verifies
-and the release job fails. In an empty folder outside the repository (PowerShell;
-`openssl` comes with Git for Windows):
+Made once, by hand, and in use since v0.4.0-rc.2. Without both public keys and
+the secret, nothing verifies and the release job fails. This is how, in an empty
+folder outside the repository (PowerShell; `openssl` comes with Git for Windows):
 
 ```powershell
 $env:Path += ";C:\Program Files\Git\usr\bin"
@@ -310,11 +309,9 @@ fixes on the gate itself is listed in `deploy/CLAUDE.md`.
 
 ## Server on a Pi
 
-**The Pi runs the standalone package too, and Docker and Postgres go.** They
-date from before the package existed; what they still gave the Pi, a start at
-boot and after a crash, systemd does as well. In return the Pi updates exactly
-like the laptop and gets what it lacks today: *New event*, *Open*, *Import*,
-*Download* and the backup after every stage.
+**The Pi runs the standalone package too**, started at boot and after a crash by
+systemd. So it updates exactly like the laptop and has the same *New event*,
+*Open*, *Import*, *Download* and backup after every stage.
 
 Built; how it is set up is in `deployment-modes.md` "On a Raspberry Pi". What it
 has that the laptop doesn't:
@@ -338,16 +335,6 @@ Ubuntu, kills the whole unit in an open event and during an update's trial, and
 goes through an update, one that doesn't start, going back and installing again.
 What it can't show is in "To be tried on hardware first".
 
-What goes, in one commit:
-
-- both compose files, both Dockerfiles, the `headless-stack` CI job;
-- `DB_TYPE` and the Postgres branches, the `pg` driver, and the rule that every
-  column type must work in both databases;
-- "headless" as a mode in every document ("Documents to bring up to date").
-
-Nothing converts a Postgres event into an event file: so far all data is test
-data. This is a reason to do it before the first real event.
-
 ## Getting there
 
 Each step is useful alone and is its own piece of work:
@@ -365,26 +352,6 @@ Each step is useful alone and is its own piece of work:
 **One last update by hand:** what is installed today can't receive updates. Each
 laptop needs one download (on Windows the setup), each Pi (gate or server) one run of the installer and
 each ESP32 one flash over USB.
-
-### Documents to bring up to date
-
-The other documents describe what is built, so they change **in the commit that
-builds the step**, not before. A step isn't done while one of them still
-describes the old way:
-
-| Step | Documents |
-|---|---|
-| every step | `docs/guide/`, `development-roadmap.md`, and this file, from concept to what was built |
-| 1 Release | `deploy/CLAUDE.md`, `deployment-modes.md`, `esp32-gate.md` "Installing" |
-| 2 Laptop | `deployment-modes.md` "Standalone packages" and "New / open event", `api.md`, `guide/install.md` "Updating", the alpha note in `README.md` and in the release notes (`standalone.yml`) |
-| 3 Pi gates | `gate-config-ui.md`, `auth.md`, `architecture.md`, `api.md`, `apps/gate/CLAUDE.md`, `deploy/CLAUDE.md`, `guide/gates.md` |
-| 4 ESP32 gates | `esp32-gate.md` (OTA, flash budget), `firmware/esp32-gate/CLAUDE.md`, `guide/gates.md` |
-| 5 Server on a Pi | `deployment-modes.md`, `auth.md` (setup QR code, `reset-admin`), `deploy/CLAUDE.md`, `README.md`, `guide/install.md` "On a Raspberry Pi instead" |
-| 6 No Docker, no Postgres | root `CLAUDE.md`, `README.md`, `apps/rally-server/CLAUDE.md`, `deploy/CLAUDE.md`, `docs/README.md`, `deployment-modes.md`, `architecture.md`, `auth.md`, `decoder-adapters.md`, `development-roadmap.md` |
-
-At the end of step 6, `git grep -iE "docker|postgres|headless"` finds nothing
-outside `ideas/`, which stays as it was, and this file. That includes comments
-in the code.
 
 ## To be tried on hardware first
 

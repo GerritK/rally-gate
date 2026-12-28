@@ -32,14 +32,11 @@ export interface EventFile {
 
 /**
  * The folder of event files, or null when the event is fixed by config:
- * `DB_PATH`, Postgres, or a server not started by the standalone launcher —
- * which is the only thing that restarts it after a switch.
+ * `DB_PATH`, or a server not started by the standalone launcher — which is
+ * the only thing that restarts it after a switch.
  */
 export function eventsDir(): string | null {
-  if (process.env.DB_PATH || process.env.DB_TYPE === 'postgres') {
-    return null;
-  }
-  return process.env.EVENTS_DIR || null;
+  return process.env.DB_PATH ? null : process.env.EVENTS_DIR || null;
 }
 
 /**

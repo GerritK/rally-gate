@@ -30,5 +30,5 @@ npm run build        # nest build
 - [docs/event-model.md](../../docs/event-model.md) — `StageRun`/`StageSplit`
   shapes, voiding and re-runs, notional times
 - [CLAUDE.md](CLAUDE.md) — the traps that have actually bitten here:
-  nullable TypeORM columns, driver-specific column types, and why a `@Body()`
+  nullable TypeORM columns and why a `@Body()`
   must be a decorated DTO class

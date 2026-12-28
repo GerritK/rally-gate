@@ -47,7 +47,6 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'rally-events-'));
   process.env = { ...env, EVENTS_DIR: dir };
   delete process.env.DB_PATH;
-  delete process.env.DB_TYPE;
 });
 
 afterEach(() => {
@@ -103,9 +102,6 @@ describe('startsInLobby', () => {
   it('never with the event fixed by config', () => {
     process.env.LOBBY = '1';
     process.env.DB_PATH = join(dir, 'fixed.rallygate');
-    expect(startsInLobby()).toBe(false);
-    delete process.env.DB_PATH;
-    process.env.DB_TYPE = 'postgres';
     expect(startsInLobby()).toBe(false);
   });
 });

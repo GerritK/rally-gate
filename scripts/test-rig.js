@@ -45,9 +45,9 @@ function launch(name, command, args, options) {
   return child;
 }
 
-const run = (name, script, env) =>
+const run = (name, script, env, cwd = DIR) =>
   launch(name, process.execPath, [path.join(ROOT, script)], {
-    cwd: DIR,
+    cwd,
     env: { ...process.env, ...env },
   });
 
@@ -355,10 +355,8 @@ const keys = Object.fromEntries(
 
 /** On `port` and the two after it; `dir` holds the event and the gates' keys. */
 async function startServer(name, dir, port, env = {}) {
-  const server = run(name, 'apps/rally-server/dist/main.js', {
-    DB_TYPE: 'sqlite',
+  const vars = {
     DB_PATH: path.join(dir, 'rig.sqlite'),
-    CONFIG_DIR: dir,
     PORT: String(port),
     MQTT_PORT: String(port + 1),
     NTP_PORT: String(port + 2),
@@ -366,7 +364,8 @@ async function startServer(name, dir, port, env = {}) {
     GATES_AUTO_ACCEPT: '',
     OPEN_BROWSER: '0',
     ...env,
-  });
+  };
+  const server = run(name, 'apps/rally-server/dist/main.js', vars, dir);
   await until('the server', () => {
     if (server.exitCode !== null) throw new Error('rally-server exited');
     return fetch(`http://127.0.0.1:${port}/api/stages`).then(

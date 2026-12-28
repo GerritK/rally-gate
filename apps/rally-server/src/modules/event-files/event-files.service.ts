@@ -49,8 +49,7 @@ import {
 } from './event-version';
 
 export interface EventInfo {
-  /** The open event: a file name, or the Postgres database name. Null in
-   *  the lobby. */
+  /** The open event's file name. Null in the lobby. */
   file: string | null;
   /** What a restart would open: the lobby's "Continue with". */
   last: string | null;
@@ -237,7 +236,7 @@ export class EventFilesService {
   /**
    * A copy of the event after every stage, so a broken or deleted file costs
    * the running stage at most. An event fixed by config has none: whoever set
-   * up `DB_PATH` or Postgres backs that up. Never fails the closing.
+   * up `DB_PATH` backs that up. Never fails the closing.
    */
   @OnEvent('stage.closed')
   async backUpClosedStage({ stageId }: { stageId: string }): Promise<void> {
@@ -347,7 +346,7 @@ export class EventFilesService {
       throw new ConflictException(
         apiError(
           ApiErrorCode.EVENT_FIXED_BY_CONFIG,
-          "This server's event is fixed by its configuration (DB_PATH or Postgres)",
+          "This server's event is fixed by its configuration (DB_PATH)",
         ),
       );
     }

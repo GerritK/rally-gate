@@ -2,8 +2,8 @@
 
 The pipeline and "gates are dumb" are in the root `CLAUDE.md` "Architecture".
 
-The broker runs in-process rather than as a separate Mosquitto, so standalone
-mode has nothing external to install.
+The broker runs in-process rather than as a separate Mosquitto, so there is
+nothing external to install.
 
 ## Gate discovery & heartbeat
 
@@ -31,10 +31,9 @@ mode has nothing external to install.
   bumped). `packages/shared`'s build writes `git describe --tags --always
   --dirty` into `dist/version.js` as `VERSION`, so every app that builds shared
   carries it with no runtime `git` and nothing to resolve in the standalone
-  bundle. Docker has no `.git`, so compose passes `RALLY_GATE_VERSION` as a
-  build arg (`install-server-pi.sh` sets it); without it the version reads
-  `unknown`. The Hardware page flags a gate whose version differs from the
-  server's.
+  bundle. A release sets `RALLY_GATE_VERSION` to its tag instead; without
+  either the version reads `unknown`. The Hardware page flags a gate whose
+  version differs from the server's.
 - **`GATE_ID` should carry a club prefix** (`CLUB_START_WP1`). The server
   enforces no format, and two clubs' gates on one network with the same id
   would silently merge into one `Gate` row.
@@ -106,8 +105,6 @@ gate installer installs and checks with `getent hosts`.
   switch — the answer is correct and never reaches the LAN, so gates fail with
   `ENOTFOUND rally-server.local` while the server log says it is advertising.
 - A typed `MQTT_HOST` still wins, for networks that block multicast.
-- Headless mode runs rally-server with `network_mode: host`, because a bridged
-  container can't multicast to the LAN. Consequences in `deploy/CLAUDE.md`.
 - The name is fixed, so two rally-servers on one network collide; `MDNS_HOST`
   is the escape hatch.
 
