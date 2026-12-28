@@ -40,12 +40,17 @@ folder, so they are all still there.
 
 ## Choosing an event
 
-Every start begins on **Choose an event**:
+Every start begins on the start screen:
 
-- **New event**: give it a name and a date, then *Create and open*.
-- **Continue with …**: the event you had open last.
-- The list below shows every event on this computer, each with *Open*,
-  *Download* and *Delete*. **Import** adds an event file from somewhere else.
+- **New**: give the event a name and a date, then *Create and open*.
+- **Open file …**: an event file from somewhere else, such as a USB stick. It is
+  copied to this computer and opened.
+- **Recently opened**: every event on this computer, the last one on top. Click
+  one to open it. *Download* and *Delete* are in its ⋮ menu.
+
+To get back here, click the event's name at the top and choose **Close event**.
+That doesn't work while a stage is active. Gates keep what they measure until an
+event is open again.
 
 One event is one file. *Download* gives you that file: your backup, and the
 way to move an event to another laptop. Download it at the end of the day.
@@ -54,13 +59,11 @@ After every closed stage the server also saves a copy by itself, on the laptop
 under *Documents → Rally Gate → Backups*. Closing the rally saves the final
 state and removes the copies of the single stages, but not the ones from before
 an [update](#updating). If an event file is broken or
-was deleted by mistake, **Import** the newest copy. The copies are on the same
+was deleted by mistake, choose the newest copy with **Open file …**. The copies are on the same
 disk, so they don't replace the download.
 
 *Delete* keeps an event's copies. To remove everything, choose **Delete with
 backups**.
-
-You can switch events later under **Setup**, but not while a stage is running.
 
 ## Opening the dashboard on other devices
 
@@ -90,20 +93,18 @@ curl -fsSL https://github.com/GerritK/rally-gate/releases/latest/download/instal
 It takes a few minutes and ends with a QR code: scan it with a phone on the same
 Wi-Fi and set the organiser password, since a Pi has no screen to be "this
 computer". The dashboard is then at `http://rally-server.local:57430`, and after
-logging in there you create the first event or import one.
+logging in there you create the first event or open a file.
 
 From then on the Pi works like the laptop, with these differences:
 
 - **It starts with the power**, and goes straight back into the event that was
-  open, also after a power cut. *Choose an event* only appears while there is
-  none, or when the event can't be opened.
-- **Events** are under **Setup** at any time: *New event*, and *Open event* with
-  the list, *Import*, *Download* and *Delete*. After switching to another
-  event, log in again with the organiser password.
+  open, also after a power cut. The start screen appears when you close the event,
+  while there is none, or when the event can't be opened.
+- **Closing an event logs you out.** Log in with the organiser password for the
+  start screen, and once more after opening an event.
 - **The copies after every stage** are on the Pi's SD card, in
   `/var/lib/rally-gate-server/events/Backups`, which needs SSH to reach. Download
   the event in the browser as well.
-- **[Updates](#updating)** are under **Setup**.
 - **Forgotten organiser password:** log in over SSH and run
   `rally-gate-reset-admin`. It shows a new QR code. No internet needed.
 
@@ -113,9 +114,10 @@ new one.
 
 ## Updating
 
-Start Rally Gate at home, with internet. If there is a newer version, **Choose
-an event** shows *Version 0.5.0 is available* under your events, with what
-changed. Click **Update**. The page shows the download and comes back by itself
+Start Rally Gate at home, with internet. On a Raspberry Pi, choose **Close event**
+in the menu behind the event's name instead. If there is a newer version, the
+start screen shows *0.5.0 available* in the corner. Click it to see what changed,
+then **Update**. The page shows the download and comes back by itself
 on the new version. Nothing updates without that click, and without internet
 you simply see nothing.
 
@@ -135,12 +137,12 @@ you simply see nothing.
   folder instead of the old one, or change to the setup now. You can always
   update this way too.
 
-On a Raspberry Pi, the update is at the bottom of the **Setup** page, for the
-organiser. The Pi is away for a minute or two and then back in the same event: on the new version or, if that didn't start,
-on the old one with a message on **Setup**. Running the installer again updates
-the Pi too.
+A Raspberry Pi is away for a minute or two and then back in the event you
+closed, on the new version. If that didn't start, it is on the old one, and the
+start screen says so when you close the event. Running the installer again
+updates the Pi too.
 
-**Back to 0.4.0**, in the same place, returns to the version you had before. The
+**Back to 0.4.0**, under the version number, returns to the version you had before. The
 question before it names the events that have been open in the newer version:
 the older one doesn't open those any more, see below. An event created in the
 newer version has no such copy, so download it first if you still need it.
@@ -154,7 +156,7 @@ An older version doesn't open an event that a newer one has had open. The
 message names the version you need. To go on with the older version, choose
 **Open the copy**: it holds the event as it was before the newer version, so
 nothing entered since then, and appears in the list as an event of its own. After
-**Back to**, a Raspberry Pi therefore waits on *Choose an event* with that
+**Back to**, a Raspberry Pi therefore waits on the start screen with that
 button.
 
 ## Uninstalling on Windows

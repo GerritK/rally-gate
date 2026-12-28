@@ -37,7 +37,7 @@ const {
   stopGithub,
   until,
 } = require('./update-fixture');
-const { api, offersGates, running, update } = serverAt('http://127.0.0.1:57430/api');
+const { api, offersGates, running, toLobby, update } = serverAt('http://127.0.0.1:57430/api');
 
 const INSTALLED = 'v1.0.0';
 const NEW = 'v1.1.0';
@@ -201,6 +201,12 @@ async function main() {
 
   await step('update, back in the event', async () => {
     release(NEW);
+    await toLobby();
+    // From a phone, with the password.
+    cookie = '';
+    assert.equal(await phone('/update'), 503);
+    assert.equal(await phone('/auth/login', { password: 'first-one' }), 200);
+    assert.equal(await phone('/update'), 200);
     await update(NEW);
     await running(NEW, eifel);
     await offersGates(NEW);
@@ -212,6 +218,7 @@ async function main() {
   await step('update, killed during its trial', async () => {
     await addEntry(3);
     release(NEWER);
+    await toLobby();
     await update(NEWER);
     await until('the trial', async () =>
       processes('args').some((args) => args.includes('/versions/1.2.0/')),
@@ -226,14 +233,13 @@ async function main() {
   await step("a version that doesn't start is undone", async () => {
     const before = current();
     release(BROKEN);
+    await toLobby();
     await update(BROKEN);
-    await until(
-      'Setup to say so',
-      async () => (await api('/update')).body.notStarted === BROKEN,
-    );
     await running(NEWER, eifel);
     assert.deepEqual(current(), before);
     await assertEntries();
+    await toLobby();
+    assert.equal((await api('/update')).body.notStarted, BROKEN);
   });
 
   let copy;

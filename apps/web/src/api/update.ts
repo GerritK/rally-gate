@@ -1,10 +1,5 @@
-import {
-  ApiErrorCode,
-  type AvailableUpdate,
-  type UpdateState,
-} from '@rally-gate/shared';
+import type { AvailableUpdate, UpdateState } from '@rally-gate/shared';
 import { t } from '@rally-gate/ui';
-import { session } from './auth';
 import { ApiError, apiFetch, postRequest } from './client';
 
 export function fetchUpdateState(): Promise<UpdateState> {
@@ -35,7 +30,6 @@ export async function followUpdate(
   onState: (state: UpdateState) => void,
 ): Promise<void> {
   let unanswered = 0;
-  let inLobby = 0;
   for (;;) {
     try {
       const state = await fetchUpdateState();
@@ -45,12 +39,8 @@ export async function followUpdate(
       onState(state);
     } catch (err) {
       if (err instanceof ApiError) {
-        // From an event, the lobby is where the version is tried, a matter of
-        // seconds. Longer means that the event could not be opened.
-        const trial =
-          !session.value?.lobby && err.code === ApiErrorCode.NO_EVENT_OPEN;
         // Back, but a password login ended with the old server.
-        if (!trial || ++inLobby > 15) break;
+        break;
       } else if (++unanswered > 180) {
         // A version that doesn't start takes a minute until the old one is back.
         throw new Error(t('update.serverNotBack'));

@@ -39,6 +39,7 @@ let API;
 let api;
 let offersGates;
 let running;
+let toLobby;
 let update;
 const temp = mkdtempSync(join(tmpdir(), 'rally-gate-update-'));
 const home = join(temp, 'home');
@@ -124,7 +125,7 @@ async function main() {
   ports = await Promise.all(probes.map(listen));
   await Promise.all(probes.map((p) => new Promise((done) => p.close(done))));
   API = `http://127.0.0.1:${ports[0]}/api`;
-  ({ api, offersGates, running, update } = serverAt(API));
+  ({ api, offersGates, running, toLobby, update } = serverAt(API));
   const installed = join(temp, 'installed');
   const good = readFileSync(archive(temp, NEW));
   const broken = readFileSync(archive(temp, BROKEN, 'process.exit(1);'));
@@ -239,11 +240,15 @@ async function main() {
     await api('/event', { name: 'Eifel', date: '2026-01-01' });
     await running(builtVersion, eifel);
     publish(NEW, good);
-    assert.equal((await api('/update/available')).body.update.version, NEW);
     await api('/rally-info/start', {});
+    await toLobby();
+    assert.equal((await api('/update/available')).body.update.version, NEW);
     const refused = await api('/update', {});
     assert.equal(refused.body.code, 'updateWhileRunning');
+    await api('/event/open', { file: eifel });
+    await running(builtVersion, eifel);
     await api('/rally-info/close', {});
+    await toLobby();
   });
 
   await step('no screen: update, with the power cut in its trial', async () => {
@@ -265,13 +270,12 @@ async function main() {
   await step("no screen: back in the event if it doesn't start", async () => {
     const before = current();
     publish(BROKEN, broken);
+    await toLobby();
     await update(BROKEN);
-    await until(
-      'the event to say so',
-      async () => (await api('/update')).body.notStarted === BROKEN,
-    );
     await running(NEW, eifel);
     assert.deepEqual(current(), before);
+    await toLobby();
+    assert.equal((await api('/update')).body.notStarted, BROKEN);
   });
 
   await step('no screen: going back, into the copy of the event', async () => {

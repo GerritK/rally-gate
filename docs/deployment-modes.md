@@ -96,8 +96,9 @@ systemd unit, `rally-gate-server`. Running it again updates it.
   `rally-gate-server` with `NoNewPrivileges` and may write only below
   `/var/lib/rally-gate-server`. Nothing root runs lies there: the unit and
   `rally-gate-reset-admin` point to `/opt`.
-- **`NO_SCREEN=1`** makes it start straight into its event, print the setup QR
-  code, and offer updates under Setup ("Updating").
+- **`NO_SCREEN=1`** makes it start straight into its event and print the setup QR
+  code. **Close event** is its way to the lobby, and so to other events and
+  updates.
 - **It waits for the network** (`network-online.target`, a minute at most), since
   `rally-server.local` is announced with the addresses it has when it starts.
 - **It never gives up:** started again 3 s after every crash. Stopping it isn't a
@@ -145,11 +146,11 @@ shortcuts point to it. Newer versions go into a folder per user, not under
   `restore` back and starts that version in the lobby, which says so
   (`RALLY_GATE_NOT_STARTED`). A power cut in between repeats the trial. A version
   is not blamed while another program holds the port.
-- **Without a screen** (`NO_SCREEN=1`) nobody passes the lobby, so Setup offers
-  the same (`updatesInEvent`). What refuses an update is checked again after the
-  download, and refuses Back as well. The trial still runs in the lobby; then the
-  launcher ends that server and starts the version again, straight into the event. After
-  a trial that failed, the old version opens the event and Setup says so. A power
+- **Without a screen** (`NO_SCREEN=1`) the organiser closes the event first. The
+  trial runs in the lobby too; then the launcher ends that server and starts the
+  version again, straight into the event. After a trial that failed, the old
+  version opens the event, and the lobby says so once it is closed, until
+  the next event is opened from there. A power
   cut at any point ends in the event too: before `current.json` is replaced
   nothing has changed, during the trial it is repeated, and after it the version
   starts like any other. On Linux the unpacked files are synced to the disk before
@@ -211,10 +212,10 @@ requirement.
 
 ### New / open event
 
-The lobby (on starting the package) and Setup's event card create, open,
-delete, download and import events; the app bar always shows which one is
-open. With `DB_PATH` or without `EVENTS_DIR`, as in `npm run dev:server`, the event is fixed and the
-buttons are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby.
+The lobby creates, opens, deletes, downloads and imports events; the app bar
+always shows which one is open, and its menu closes it (back to the lobby) or
+downloads a copy. With `DB_PATH` or without `EVENTS_DIR`, as in `npm run dev:server`, the event is fixed and
+both are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby.
 
 - **An event is a `.rallygate` file in `EVENTS_DIR`** (a SQLite database
   under our own extension), and the event list is that folder's contents — no
@@ -224,16 +225,23 @@ buttons are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lo
 - **The lobby: starting the package asks which event.** `start.js` passes
   `LOBBY=1` to its first start of the server only, which then boots
   `LobbyModule` instead of `AppModule`: the dashboard, `/api/event` and `/api/update`, no
-  database, no MQTT broker, no SNTP. Never with `NO_SCREEN=1`, a machine without
+  database, no MQTT broker, no SNTP. Not with `NO_SCREEN=1`, a machine without
   a screen: it goes straight back into its event, and gets the lobby only while
-  the folder is empty. The start page offers updates ("Updating"), **Continue with**
-  the event `current.json` names, the folder's events (open, download,
-  delete), **New event** and **Import**; picking one is the usual switch (below). Only
+  the folder is empty or once the event is closed. Picking an event is the usual
+  switch (below). Only
   the organiser gets it (this computer's browser, or the organiser password
   from `organiser.json`, a login that lasts as long as the lobby); every other
   browser waits on "no event open yet" and opens the event once there is one.
   A gate's detections buffered meanwhile land in the event picked. No lobby
   with `DB_PATH` or without `EVENTS_DIR`.
+- **Close event** is the same switch, into the lobby: refused while a stage is
+  active, and gates keep their detections until an event is open again.
+  `current.json` stays, so a power cut on a server without a screen ends in
+  the event, not in the lobby.
+- **The list is read from the files**, each opened read-only: name, date, place
+  and status, whatever version wrote it, its schema left alone. A file that
+  can't be read is listed under its file name. The order is the file's time,
+  set on opening and closing, since changes move it as well.
 - **New never clears anything**: it writes a new file,
   `<date> <name>.rallygate`, fully built (schema and rally details) before
   switching, so a failure leaves the server on the old event. From the lobby
@@ -241,7 +249,7 @@ buttons are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lo
 - **`current.json`** in the folder names the open file. A switch
   boots into it, and a start without the lobby (`NO_SCREEN=1`) reopens it.
   A missing or stale pointer falls back to the most recently changed file; an
-  empty folder starts the lobby with only New event.
+  empty folder starts the lobby.
 - **Delete is for good**, the file and its `-wal`/`-shm`/`-journal` side
   files, after a confirmation. Never the open event: it has no button, and the
   server refuses (409 `eventIsOpen`). Only names listed in the folder, never a
@@ -278,7 +286,7 @@ buttons are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lo
   file last opened by a build without a version number is never refused
   either. With `DB_PATH` none of this happens.
 - **Import** (organiser only) puts a `.rallygate` file into the folder,
-  listed but not opened (opening is a switch). Checked in a temp file before
+  without opening it; **Open file** in the lobby then opens it like any other. Checked in a temp file before
   it lands there: at most 100 MB (413 `importTooLarge`), a SQLite file with
   Rally Gate's `rally_info` table (400 `importNotAnEvent`). Its name is the
   upload's last segment, cleaned like a new event's. A name already in the

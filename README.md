@@ -83,8 +83,8 @@ flowchart LR
   known Wi-Fi opens its own hotspot so you can reach that page.
 - Penalties from a catalogue (flat or tiered, per stage or for the rally)
   or as free text, added to the overall.
-- Events as files: starting Rally Gate asks which one to continue, open or
-  create; download, import and delete them from the dashboard.
+- Events as files: starting Rally Gate shows the last ones to open, or
+  creates one; download, import and delete them from there.
 - **Logins by role**: the organiser on the server laptop or with a password,
   staff (timing, stage marshals, check-in) joining by a printed QR code. Anyone
   without a login sees a public page with start lists and results. Gates are

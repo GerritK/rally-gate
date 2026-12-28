@@ -2,15 +2,9 @@
 import { useLoad } from '../load';
 import LoadedPage from '../components/LoadedPage.vue';
 import { can } from '../api/auth';
-import { RallyStatus, StageStatus, type UpdateState } from '@rally-gate/shared';
-import { computed, ref } from 'vue';
+import { RallyStatus, StageStatus } from '@rally-gate/shared';
+import { ref } from 'vue';
 import { useDisplay } from 'vuetify';
-import {
-  createEvent,
-  fetchEventInfo,
-  switchEvent,
-  type EventInfo,
-} from '../api/event';
 import { fetchEntries } from '../api/entries';
 import { fetchEntryClasses } from '../api/entry-classes';
 import { fetchGateAssignments } from '../api/gate-assignments';
@@ -19,44 +13,14 @@ import {
   changeRallyStatus,
   fetchRallyInfo,
   rallyStatus,
-  saveRallyInfo,
-  type RallyInfo,
 } from '../api/rally-info';
 import { fetchStages } from '../api/stages';
 import { serverNow } from '../api/time';
-import { fetchUpdateState } from '../api/update';
-import { serverVersion } from '../api/version';
-import EventSwitchOverlay from '../components/EventSwitchOverlay.vue';
-import EventTable from '../components/EventTable.vue';
-import ImportEventButton from '../components/ImportEventButton.vue';
-import NewEventDialog from '../components/NewEventDialog.vue';
 import StatusChip from '../components/StatusChip.vue';
-import UpdateCard from '../components/UpdateCard.vue';
-import {
-  isOnline,
-  isoDay,
-  isReady,
-  parseDay,
-  RALLY_STATUS_DISPLAY,
-  versionName,
-} from '../format';
-import { useOpenEvent } from '../open-event';
+import { isOnline, isReady, RALLY_STATUS_DISPLAY } from '../format';
 import { preStartCheck, type CheckFinding } from '../pre-start-check';
-import { useUnsavedChanges } from '../unsaved-changes';
 import { notify, t, useConfirm } from '@rally-gate/ui';
 
-const rallyInfo = ref<RallyInfo>({ name: '', date: null, location: '' });
-const rallyDay = computed({
-  get: () => parseDay(rallyInfo.value.date),
-  set: (day) => (rallyInfo.value.date = day ? isoDay(day) : null),
-});
-const saving = ref(false);
-const eventInfo = ref<EventInfo | null>(null);
-/** Only on a server without a screen, where nobody passes the lobby. */
-const updateState = ref<UpdateState | null>(null);
-const newDialog = ref(false);
-const openDialog = ref(false);
-const { markSaved } = useUnsavedChanges(() => rallyInfo.value);
 const confirm = useConfirm();
 const { smAndDown } = useDisplay();
 /** Null until Start rally is pressed: the check runs on the data as it is
@@ -129,118 +93,11 @@ async function onReopen() {
   if (ok) return changeStatus('reopen', 'rally.reopenedNotice');
 }
 
-async function onSave() {
-  if (!rallyInfo.value.name || saving.value) return;
-  saving.value = true;
-  try {
-    rallyInfo.value = await saveRallyInfo(rallyInfo.value);
-    markSaved();
-    notify(t('setup.rallySaved'));
-  } finally {
-    saving.value = false;
-  }
-}
-
-const openEvent = useOpenEvent();
-function onOpen(file: string) {
-  openDialog.value = false;
-  return openEvent(file);
-}
-
-async function loadEvents() {
-  eventInfo.value = await fetchEventInfo();
-}
-
-const load = useLoad(async () => {
-  const existing = await fetchRallyInfo();
-  if (existing) rallyInfo.value = existing;
-  markSaved();
-  await loadEvents();
-  if (eventInfo.value?.updatesInEvent && can('setup')) {
-    updateState.value = await fetchUpdateState();
-  }
-});
+const load = useLoad(fetchRallyInfo);
 </script>
 
 <template>
   <LoadedPage :load="load">
-    <v-alert
-      v-if="updateState?.notStarted"
-      type="error"
-      variant="tonal"
-      class="mb-6"
-      :text="
-        $t('update.notStarted', {
-          version: versionName(updateState.notStarted),
-          running: versionName(serverVersion),
-        })
-      "
-    />
-    <v-card class="mb-6">
-      <v-card-item>
-        <v-card-title>{{ $t('setup.event') }}</v-card-title>
-        <v-card-subtitle v-if="eventInfo">
-          <v-icon icon="mdi-file-outline" size="small" />
-          {{ eventInfo.file }}
-        </v-card-subtitle>
-        <template v-if="eventInfo?.switchable && can('setup')" #append>
-          <v-btn
-            variant="text"
-            prepend-icon="mdi-plus"
-            @click="newDialog = true"
-          >
-            {{ $t('setup.newEvent') }}
-          </v-btn>
-          <v-btn
-            variant="text"
-            prepend-icon="mdi-folder-open-outline"
-            @click="openDialog = true"
-          >
-            {{ $t('setup.openEvent') }}
-          </v-btn>
-        </template>
-      </v-card-item>
-      <v-card-text>
-        <v-form
-          :readonly="!can('setup')"
-          class="d-flex flex-wrap align-center ga-3"
-          @submit.prevent="onSave"
-        >
-          <v-text-field
-            v-model="rallyInfo.name"
-            :label="$t('setup.rallyName')"
-            density="comfortable"
-            hide-details
-            class="rg-field-min"
-          />
-          <v-date-input
-            v-model="rallyDay"
-            :label="$t('setup.dateOptional')"
-            :readonly="!can('setup')"
-            clearable
-            hide-details
-            class="rg-field-min"
-          />
-          <v-text-field
-            v-model="rallyInfo.location"
-            :label="$t('setup.locationOptional')"
-            density="comfortable"
-            hide-details
-            class="rg-field-min"
-          />
-          <v-btn
-            v-if="can('setup')"
-            type="submit"
-            color="primary"
-            :loading="saving"
-            prepend-icon="mdi-content-save"
-          >
-            {{ $t('common.save') }}
-          </v-btn>
-        </v-form>
-      </v-card-text>
-    </v-card>
-
     <v-card class="mb-6">
       <v-card-item>
         <v-card-title>{{ $t('rally.title') }}</v-card-title>
@@ -367,47 +224,6 @@ const load = useLoad(async () => {
         <v-card-text>{{ $t('access.hint') }}</v-card-text>
       </v-card>
     </div>
-
-    <!-- Last, because GitHub answers late: nothing above may move then. -->
-    <UpdateCard v-if="updateState" v-model="updateState" class="mt-6" />
-
-    <NewEventDialog
-      v-model="newDialog"
-      :create="(input) => switchEvent(() => createEvent(input))"
-    />
-
-    <v-dialog
-      v-model="openDialog"
-      max-width="600"
-      :fullscreen="smAndDown"
-      :aria-label="$t('setup.openEvent')"
-    >
-      <v-card v-if="eventInfo">
-        <v-card-item>
-          <v-card-title>{{ $t('setup.openEvent') }}</v-card-title>
-          <v-card-subtitle>
-            {{ $t('setup.onThisComputer', { n: eventInfo.events.length }) }}
-          </v-card-subtitle>
-          <template #append>
-            <ImportEventButton variant="tonal" @imported="loadEvents" />
-          </template>
-        </v-card-item>
-        <EventTable
-          :events="eventInfo.events"
-          :open-file="eventInfo.file"
-          @open="onOpen"
-          @deleted="loadEvents"
-        />
-        <v-card-actions>
-          <v-spacer />
-          <v-btn variant="text" @click="openDialog = false">
-            {{ $t('common.close') }}
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
-    <EventSwitchOverlay />
   </LoadedPage>
 </template>
 

@@ -9,9 +9,9 @@ day.
 
 ## 1. The rally and its stages
 
-**Setup** holds everything about the event.
+Name, date and location are in the menu behind the event's name at the top:
+**Name, date and location**. **Setup** holds everything else about the event.
 
-- **Rally details**: name, date, location.
 - **Classes** (optional): *main classes* split the field (4WD, 2WD);
   *categories* cut across them (Rookie, Stock). Results can be shown and
   printed for any combination.
@@ -131,6 +131,6 @@ locked. **Reopen rally** (in the ⋮ menu) undoes that if a protest comes late.
 
 Then:
 
-- **Download** the event (Setup, on the event card): that file is your
-  archive.
+- **Download a copy** (in the menu behind the event's name at the top): that
+  file is your archive.
 - **Hardware → Shut down all gates**, and only then unplug them.

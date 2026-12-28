@@ -368,8 +368,9 @@ Values live in `theme.ts`. The rules:
 Same in both apps: dark and flat, the logo, then the context that matters,
 status on the right.
 
-- `apps/web`: the open event's name alone; the logo names the product (its
-  alt text is "Rally Gate"). Right: live chip, rally status chip (a link to
+- `apps/web`: the open event's name alone, for the organiser a button with a
+  chevron and the event's menu (`EventMenu`); the logo names the product (its
+  alt text is "Rally Gate"). The start screen has no app bar. Right: live chip, rally status chip (a link to
   Setup, never the action itself), server clock with date, a cog to Setup,
   separated by vertical dividers. The live chip leads because only pages
   with a live stream show it: anything right of it would jump between
@@ -487,12 +488,13 @@ writing UI, check this list:
   `JumpStartChip`.
 - `PassingBlock`: the oldest unidentified passing with its picker, Assign
   and ⋮, later ones as a count, "Dismiss all".
-- The event files' parts, on Setup and the lobby: `NewEventDialog`,
-  `EventTable` (Open, Download and Delete in ⋮, Delete behind a
-  confirmation; the open event only Download), `ImportEventButton` (asks
-  before replacing an event of that name), `EventSwitchOverlay`.
-- `UpdateCard`: a newer version of the server with its progress, and the way
-  back to the previous one. The lobby, and Setup on a server without a screen.
+- The start screen's parts: `NewEventDialog`, `RecentEvents` (a row opens its
+  event; Download and Delete in ⋮, Delete behind a confirmation),
+  `OpenFileButton` (asks before replacing an event of that name) and
+  `VersionInfo` (the version, the way back to the previous one, a newer one with
+  its dialog and progress).
+- `EventMenu`: the event's name in the app bar and its menu.
+  `EventSwitchOverlay` covers the page while the server switches or closes.
 - `FormDialog`: every add/edit dialog (see Editing): saves on Enter, keeps
   a server error inside, asks before discarding, fullscreen on phones. The
   page passes the draft and a `save` that throws. A long form goes wide

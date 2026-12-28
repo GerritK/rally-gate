@@ -36,7 +36,7 @@ const FIRST_BOOT_ENV = [
   'RALLY_GATE_TRIAL',
 ];
 
-/** Once per open event: a switch closes the app and boots the next one. */
+/** Once per open event or lobby: a switch closes the app and boots the next one. */
 async function boot() {
   // Before any port is bound: the reservation it makes is refused for a port
   // in use. Waits on the UAC prompt only on the first start, never fails.
@@ -120,11 +120,19 @@ async function boot() {
       .then(() => app.close())
       .finally(() => process.exit(RESTART_EXIT_CODE));
   });
-  bus.once('event.switched', () => {
+  bus.once('event.switched', ({ toLobby } = { toLobby: false }) => {
     void answered()
       .then(() => app.close())
       .then(() => {
+        const { RALLY_GATE_NOT_STARTED } = process.env;
         for (const name of FIRST_BOOT_ENV) delete process.env[name];
+        if (toLobby) {
+          process.env.LOBBY = '1';
+          // Only the lobby shows it, and without a screen that opens after the event.
+          if (RALLY_GATE_NOT_STARTED) {
+            process.env.RALLY_GATE_NOT_STARTED = RALLY_GATE_NOT_STARTED;
+          }
+        }
         return boot();
       })
       .catch(stop);

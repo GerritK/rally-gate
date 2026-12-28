@@ -165,7 +165,7 @@ export const RALLY_STATUS_DISPLAY: Record<
     get label() {
       return t('rallyStatus.closed');
     },
-    color: 'secondary',
+    color: 'timing-idle',
     icon: 'mdi-flag-checkered',
   },
 };

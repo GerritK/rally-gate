@@ -435,9 +435,41 @@ async function switchEvents() {
     return file;
   };
   const first = await switchTo('/event', { name: 'One', date: '2026-01-01' });
-  assert.equal(await notStarted(), null);
   await switchTo('/event', { name: 'Two', date: '2026-01-02' });
-  await switchTo('/event', { name: 'Three', date: '2026-01-03' });
+  const third = await switchTo('/event', { name: 'Three', date: '2026-01-03' });
+
+  // Closed with the gates connected: they keep their passings until it is open
+  // again. Not while a stage is active.
+  await call('POST', '/stages', { id: 'A', name: 'A', stageNumber: 1 }, api);
+  await call('POST', '/rally-info/start', null, api);
+  await call('POST', '/stages/A/activate', null, api);
+  await assert.rejects(
+    call('POST', '/event/close', null, api),
+    /409.*closeStageBeforeSwitch/,
+  );
+  await call('POST', '/stages/A/close', null, api);
+  await call('POST', '/event/close', null, api);
+  const inLobby = (event) => event.file === null && event;
+  const { events } = await until('the lobby', () =>
+    call('GET', '/event', null, api).then(inLobby, () => false),
+  );
+  assert.deepEqual(
+    events.map(({ name, date }) => `${date} ${name}`),
+    ['2026-01-03 Three', '2026-01-02 Two', '2026-01-01 One'],
+  );
+  // Dropped once an event was opened.
+  assert.equal(await notStarted(), null);
+  await assert.rejects(call('GET', '/entries', null, api), /404|503/);
+  await until('passings kept on both gates', () =>
+    gates.every((g) => g.waiting() >= 3),
+  );
+  await call('POST', '/event/open', { file: third }, api);
+  await until('the closed event again', () =>
+    call('GET', '/event', null, api).then(
+      (event) => event.file === third,
+      () => false,
+    ),
+  );
 
   await Promise.all(agents.map(kill));
   const rest = gates.map((g) => g.start('7'));
@@ -615,7 +647,7 @@ setImmediate(() => (process.argv[1] = ${JSON.stringify(path.join(dir, 'app/serve
 }
 
 scenarios[
-  'switching events with gates connected: they come back, every passing is in the event it belongs to'
+  'switching events and closing one with gates connected: they come back, every passing is in the event it belongs to'
 ] = switchEvents;
 scenarios[
   'an event that cannot be opened after a switch: the server ends, not half of it stays'

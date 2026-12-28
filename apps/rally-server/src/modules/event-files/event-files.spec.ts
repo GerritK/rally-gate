@@ -184,6 +184,69 @@ describe('EventFilesService', () => {
     expect(emitter.emit).toHaveBeenCalledWith('event.switched');
   });
 
+  it('closes the open event, which stays the last one and leads the list', async () => {
+    eventDb(join(dir, 'current.rallygate'));
+    eventDb(join(dir, 'other.rallygate'));
+    const old = new Date('2026-01-01');
+    utimesSync(join(dir, 'current.rallygate'), old, old);
+    writeCurrentEventFile(dir, 'current.rallygate');
+    const { service, emitter } = makeService();
+    await service.close();
+    expect(emitter.emit).toHaveBeenCalledWith('event.switched', {
+      toLobby: true,
+    });
+    expect(resolveEventFile(dir)).toBe('current.rallygate');
+    expect(service.info().events[0].file).toBe('current.rallygate');
+  });
+
+  it('refuses to close while a stage is active, and has nothing to close in the lobby', async () => {
+    const { service, emitter } = makeService(1);
+    await expect(service.close()).rejects.toMatchObject({
+      response: { code: 'closeStageBeforeSwitch' },
+    });
+    expect(emitter.emit).not.toHaveBeenCalled();
+    await new EventFilesService(emitter as unknown as EventEmitter2).close();
+    expect(emitter.emit).not.toHaveBeenCalled();
+  });
+
+  it('lists what the files say, changing none, and the unreadable by name only', () => {
+    const files = {
+      'full.rallygate': `CREATE TABLE rally_info (id, name, date, location, status, later);
+        INSERT INTO rally_info VALUES ('rally', 'Eifel', '2026-10-12', 'Mayen', 'RUNNING', 1)`,
+      'newer.rallygate': `CREATE TABLE rally_info (id, name, status);
+        INSERT INTO rally_info VALUES ('rally', 'Harz', 'PAUSED')`,
+      'other.rallygate': 'CREATE TABLE something (id)',
+    };
+    for (const [file, sql] of Object.entries(files)) {
+      new Database(join(dir, file)).exec(sql).close();
+    }
+    writeFileSync(join(dir, 'broken.rallygate'), 'not a database');
+    const names = readdirSync(dir);
+    const before = names.map((file) => readFileSync(join(dir, file)));
+    const { events } = makeService().service.info();
+    const none = { name: null, date: null, location: null, status: null };
+    expect(
+      Object.fromEntries(
+        events.map(({ file, name, date, location, status }) => [
+          file,
+          { name, date, location, status },
+        ]),
+      ),
+    ).toEqual({
+      'full.rallygate': {
+        name: 'Eifel',
+        date: '2026-10-12',
+        location: 'Mayen',
+        status: 'RUNNING',
+      },
+      'newer.rallygate': { ...none, name: 'Harz' },
+      'other.rallygate': none,
+      'broken.rallygate': none,
+    });
+    expect(readdirSync(dir)).toEqual(names);
+    expect(names.map((file) => readFileSync(join(dir, file)))).toEqual(before);
+  });
+
   it('refuses while a stage is active', async () => {
     touch('other.rallygate', 20);
     const { service, emitter } = makeService(1);

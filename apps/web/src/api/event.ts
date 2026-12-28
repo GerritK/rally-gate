@@ -1,16 +1,29 @@
-import { type ApiErrorBody, ApiErrorCode } from '@rally-gate/shared';
+import {
+  type ApiErrorBody,
+  ApiErrorCode,
+  type RallyStatus,
+} from '@rally-gate/shared';
 import { t } from '@rally-gate/ui';
 import { ref } from 'vue';
+import { eventName } from '../format';
+import { fetchSession, session } from './auth';
 import {
   API_BASE,
   ApiError,
   apiFetch,
   deleteRequest,
   postJson,
+  postRequest,
 } from './client';
 
 export interface EventFile {
   file: string;
+  /** Null, as the next three, when the file doesn't tell. */
+  name: string | null;
+  date: string | null;
+  location: string | null;
+  status: RallyStatus | null;
+  /** When it was last opened, closed or changed. */
   modifiedAt: string;
   /** Copies the server made of it when a stage or the rally closed, or
    *  before a new version opened it. */
@@ -20,12 +33,10 @@ export interface EventFile {
 export interface EventInfo {
   /** The open event's file name. Null in the lobby. */
   file: string | null;
-  /** What a start would open: the lobby's "Continue with". */
+  /** What a start without the lobby would open. */
   last: string | null;
   /** False when the event is fixed by config (DB_PATH, dev loop). */
   switchable: boolean;
-  /** Whether updates are offered here too, not only in the lobby. */
-  updatesInEvent: boolean;
   events: EventFile[];
   /** Why the server is in the lobby instead of the event it should have
    *  opened. */
@@ -76,46 +87,52 @@ export function deleteEvent(file: string, backups: boolean): Promise<void> {
   );
 }
 
-/** The event being switched to, for `EventSwitchOverlay`. */
-export const switchingTo = ref<string | null>(null);
+/** What `EventSwitchOverlay` says while the server is away for a switch. */
+export const switching = ref<string | null>(null);
 
-/**
- * Loads `path` afresh (the current page by default) once the server is back
- * on the new event: every page holds the old event's data.
- */
+/** Loads `path` afresh once the server is back on the new event: every page
+ *  holds the old event's data. */
 export async function switchEvent(
   request: () => Promise<{ file: string }>,
-  path?: string,
+  path: string,
 ): Promise<void> {
   const { file } = await request();
-  switchingTo.value = file;
-  try {
-    await waitForEvent(file);
-  } catch (err) {
-    switchingTo.value = null;
-    throw err;
-  }
-  if (path) location.assign(path);
-  else location.reload();
+  await follow(file, t('setup.opening', { name: eventName(file) }));
+  location.assign(path);
+}
+
+/** Back to the start screen. A password login ends with the event, so
+ *  elsewhere than on the server the next step is to log in. */
+export async function closeEvent(name: string): Promise<void> {
+  await postRequest('/event/close');
+  await follow(null, t('events.closing', { name }));
+  await fetchSession();
+  location.assign(session.value?.role ? '/lobby' : '/login');
 }
 
 /**
- * The request answers before the switch, and the server is gone for a moment. Resolves once the server is back on `file`.
+ * The request answers before the switch, and the server is gone for a moment.
+ * Resolves once it is back on `file`, or in the lobby for null.
  */
-async function waitForEvent(file: string): Promise<void> {
+async function follow(file: string | null, text: string): Promise<void> {
+  switching.value = text;
+  // Back, but without a login there any more.
+  const loggedOut = file
+    ? ApiErrorCode.LOGIN_REQUIRED
+    : ApiErrorCode.NO_EVENT_OPEN;
   for (let attempt = 0; attempt < 60; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 500));
     try {
       if ((await fetchEventInfo()).file === file) return;
     } catch (err) {
-      // Open, but a password login ended with the lobby or the old event.
-      if (err instanceof ApiError && err.code === ApiErrorCode.LOGIN_REQUIRED) {
-        return;
-      }
+      if (err instanceof ApiError && err.code === loggedOut) return;
       // still switching
     }
   }
-  throw new Error(t('setup.serverNotBack', { file }));
+  switching.value = null;
+  throw new Error(
+    file ? t('setup.serverNotBack', { file }) : t('update.serverNotBack'),
+  );
 }
 
 /** Gates this computer remembers across events (standalone only). */

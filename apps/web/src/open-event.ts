@@ -3,12 +3,12 @@ import { t, useConfirm } from '@rally-gate/ui';
 import { ApiError } from './api/client';
 import { openEvent, openEventCopy, switchEvent } from './api/event';
 
-/** Switches to an event, or to its copy where this version refuses the event. */
+/** Opens an event, or its copy where this version refuses the event. */
 export function useOpenEvent() {
   const confirm = useConfirm();
-  return async (file: string, path?: string): Promise<void> => {
+  return async (file: string): Promise<void> => {
     try {
-      await switchEvent(() => openEvent(file), path);
+      await switchEvent(() => openEvent(file), '/live');
     } catch (err) {
       if (
         !(err instanceof ApiError) ||
@@ -21,7 +21,7 @@ export function useOpenEvent() {
         text: err.message,
         confirmText: t('events.openCopy'),
       });
-      if (confirmed) await switchEvent(() => openEventCopy(file), path);
+      if (confirmed) await switchEvent(() => openEventCopy(file), '/live');
     }
   };
 }

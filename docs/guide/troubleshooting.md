@@ -107,6 +107,7 @@ overall as not classified.
 
 ## Still stuck
 
-Note the gate, the car and the time of day, **Download** the event file, and
+Note the gate, the car and the time of day, choose **Download a copy** in the
+menu behind the event's name at the top, and
 open an issue at
 [github.com/GerritK/rally-gate](https://github.com/GerritK/rally-gate/issues).
