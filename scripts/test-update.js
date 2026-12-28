@@ -5,7 +5,7 @@
 // The package must be of a release version; to get one locally, run every build
 // step with RALLY_GATE_VERSION=v0.9.0.
 const assert = require('node:assert/strict');
-const { execFileSync, spawn, spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 const {
   existsSync,
   mkdirSync,
@@ -86,7 +86,12 @@ function startLauncher(dir, env = {}) {
 async function killLauncher() {
   const ended = new Promise((done) => launcher.once('exit', done));
   if (windows) {
-    execFileSync('taskkill', ['/T', '/F', '/PID', String(launcher.pid)]);
+    // 255: the server ended by itself in between, as it does for an update.
+    const args = ['/T', '/F', '/PID', String(launcher.pid)];
+    const { status, stderr } = spawnSync('taskkill', args, {
+      encoding: 'utf8',
+    });
+    assert.ok(status === 0 || status === 255, `taskkill: ${status} ${stderr}`);
   } else {
     // start.js is the shell's exec, its server the one child. Stopped first, or
     // it could start the next server in between; between two it has none (1).
