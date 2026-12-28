@@ -32,7 +32,8 @@ export class EventFilesController {
     return this.eventFilesService.info();
   }
 
-  /** Both answer before the switch; the client polls `GET /event`. */
+  /** This, open and close answer before the switch; the client polls
+   *  `GET /event`. */
   @Post()
   @HttpCode(202)
   create(@Body() body: CreateEventDto) {
@@ -43,6 +44,12 @@ export class EventFilesController {
   @HttpCode(202)
   open(@Body() body: OpenEventDto) {
     return this.eventFilesService.open(body.file);
+  }
+
+  @Post('close')
+  @HttpCode(202)
+  close() {
+    return this.eventFilesService.close();
   }
 
   /** The copy from before an update, of an event this version can't open. */

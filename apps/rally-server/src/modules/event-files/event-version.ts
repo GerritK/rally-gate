@@ -8,6 +8,7 @@ import {
   ApiErrorCode,
   isNewerRelease,
   isReleaseVersion,
+  RallyStatus,
   StageStatus,
   VERSION,
 } from '@rally-gate/shared';
@@ -113,6 +114,47 @@ export function assertNotNewer(
 /** The newest copy of `file` from before an update that this version can open. */
 export function openableCopy(dir: string, file: string): string | undefined {
   return listUpdateCopies(dir, file).find(isOpenable);
+}
+
+/** What the lobby lists of an event; null for what the file doesn't tell. */
+export interface EventSummary {
+  name: string | null;
+  date: string | null;
+  location: string | null;
+  status: RallyStatus | null;
+}
+
+/**
+ * Read-only, unlike `readEvent`: listing must change nothing. `*` and a check
+ * per value, because the file may be from an older or newer version.
+ */
+export function eventSummary(dir: string, file: string): EventSummary {
+  let row: Record<string, unknown> | undefined;
+  try {
+    const db = new Database(join(dir, file), {
+      readonly: true,
+      fileMustExist: true,
+    });
+    try {
+      row = db
+        .prepare('SELECT * FROM rally_info WHERE id = ?')
+        .get(RALLY_INFO_ID) as typeof row;
+    } finally {
+      db.close();
+    }
+  } catch {
+    // Broken, or left mid-write by a power cut: listed by its file name.
+  }
+  const text = (key: string) => {
+    const value = row?.[key];
+    return typeof value === 'string' && value ? value : null;
+  };
+  return {
+    name: text('name'),
+    date: text('date'),
+    location: text('location'),
+    status: Object.values(RallyStatus).find((s) => s === row?.status) ?? null,
+  };
 }
 
 /** Null when the file can't be read or is older than the status. */

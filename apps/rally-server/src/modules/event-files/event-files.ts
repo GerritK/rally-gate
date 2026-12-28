@@ -4,6 +4,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,7 @@ const SIDE_FILES = ['-wal', '-shm', '-journal'];
 
 export interface EventFile {
   file: string;
+  /** When it was last opened, closed or changed. */
   modifiedAt: string;
 }
 
@@ -34,14 +36,6 @@ export interface EventFile {
  */
 export function eventsDir(): string | null {
   return process.env.DB_PATH ? null : process.env.EVENTS_DIR || null;
-}
-
-/**
- * Whether updates are offered with an event open too, not only in the lobby:
- * nobody passes that on a machine without a screen (a Pi).
- */
-export function updatesInEvent(): boolean {
-  return !!eventsDir() && process.env.NO_SCREEN === '1';
 }
 
 export function listEventFiles(dir: string): EventFile[] {
@@ -56,8 +50,8 @@ export function listEventFiles(dir: string): EventFile[] {
 
 /**
  * Whether to boot without an event, for the organiser to pick one: asked for
- * by the launcher on the first start only (a boot into a switched event
- * must not stop there, see main.ts), or nothing to open. Never with the event fixed by
+ * by the launcher on the first start and by closing an event (main.ts), or
+ * nothing to open. Never with the event fixed by
  * config.
  */
 export function startsInLobby(): boolean {
@@ -86,6 +80,12 @@ export function resolveEventFile(dir: string): string | null {
 
 export function writeCurrentEventFile(dir: string, file: string): void {
   writeFileSync(join(dir, POINTER), JSON.stringify({ file }, null, 2));
+}
+
+/** Puts `file` first in the list, though nothing in it may have changed. */
+export function markUsed(dir: string, file: string): void {
+  const now = new Date();
+  utimesSync(join(dir, file), now, now);
 }
 
 /** `file` must have passed `isEventFile`. */

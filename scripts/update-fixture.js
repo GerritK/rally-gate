@@ -196,6 +196,12 @@ function serverAt(base) {
       return is === version && body.file === event;
     });
 
+  /** Closes the open event: updates are offered in the lobby only. */
+  async function toLobby() {
+    assert.equal((await api('/event/close', {})).status, 202);
+    await until('the lobby', async () => (await api('/event')).body.file === null);
+  }
+
   /** As the dashboard: only what it was shown can be installed. */
   async function update(version) {
     const { body } = await api('/update/available');
@@ -209,7 +215,7 @@ function serverAt(base) {
     assert.equal(body.offer?.version, version);
   }
 
-  return { api, offersGates, running, update };
+  return { api, offersGates, running, toLobby, update };
 }
 
 async function step(name, action) {

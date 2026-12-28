@@ -104,7 +104,7 @@ export enum ApiErrorCode {
   INVITATION_NOT_FOUND = 'invitationNotFound',
   DEVICE_NOT_FOUND = 'deviceNotFound',
   FOREIGN_ORIGIN = 'foreignOrigin',
-  /** `params.file`: the event the lobby would continue with. */
+  /** `params.file`: the event opened last. */
   UPDATE_WHILE_RUNNING = 'updateWhileRunning',
   UPDATE_WHILE_STAGE_ACTIVE = 'updateWhileStageActive',
   UPDATE_NOT_AVAILABLE = 'updateNotAvailable',

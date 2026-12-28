@@ -4,7 +4,6 @@ import {
   Injectable,
   Logger,
   OnModuleDestroy,
-  Optional,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
@@ -30,7 +29,6 @@ import { mkdir, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { DataSource } from 'typeorm';
 import { apiError } from '../../common/api-error';
 import { eventsDir, resolveEventFile } from '../event-files/event-files';
 import {
@@ -70,9 +68,8 @@ class UpdateError extends HttpException {
 
 /**
  * Puts a newer version beside the running one and asks the launcher to switch.
- * The launcher tries that version in the lobby. In the lobby no event is open
- * anyway; without a screen one is (`updatesInEvent`), and the launcher opens it
- * again afterwards.
+ * Only in the lobby, where no event is open. The launcher tries that version
+ * there too, and without a screen then opens the last event.
  */
 @Injectable()
 export class UpdatesService implements OnModuleDestroy {
@@ -83,11 +80,7 @@ export class UpdatesService implements OnModuleDestroy {
   private error: ApiErrorBody | null = null;
   private readonly closing = new AbortController();
 
-  constructor(
-    private readonly emitter: EventEmitter2,
-    /** Only with an event open. */
-    @Optional() private readonly dataSource?: DataSource,
-  ) {}
+  constructor(private readonly emitter: EventEmitter2) {}
 
   /** Opening an event meanwhile gives up the update. */
   onModuleDestroy() {
@@ -152,9 +145,8 @@ export class UpdatesService implements OnModuleDestroy {
     const dir = programDir();
     const version = this.previousVersion();
     if (!dir || !version) throw notAvailable();
-    // Not in the lobby: it is the way out when this version fails to open the
-    // running event, which then can't be closed first.
-    if (this.dataSource) this.assertNotInUse();
+    // Not `assertNotInUse`: it is the way out when this version fails to open
+    // the running event, which then can't be closed first.
     this.switchTo(dir, { version });
   }
 
@@ -173,8 +165,6 @@ export class UpdatesService implements OnModuleDestroy {
     this.progress = { version, step: 'unpack', percent: 100 };
     await unpack(data, versionDir(dir, version));
     this.closing.signal.throwIfAborted();
-    // Again: with an event open, the rally went on during the download.
-    this.assertNotInUse();
     this.switchTo(dir, { version, previous: VERSION });
   }
 
@@ -221,7 +211,7 @@ export class UpdatesService implements OnModuleDestroy {
     this.emitter.emit('app.restart');
   }
 
-  /** The open event, or the one the lobby would continue with, is in use. */
+  /** The event opened last is in use. */
   private assertNotInUse(): void {
     const dir = eventsDir();
     const file = dir && resolveEventFile(dir);

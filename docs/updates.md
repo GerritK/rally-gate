@@ -9,9 +9,10 @@ first".
 
 ## What the organiser does
 
-1. **At home, with internet:** start Rally Gate. "Choose an event" says
-   *Version 0.5.0 is available*, with what changed. Click **Update**. A minute
-   later the same page is back, on 0.5.0.
+1. **At home, with internet:** start Rally Gate. The start screen says
+   *0.5.0 available* in the corner; a click shows what changed. Click **Update**.
+   A minute later the same page is back, on 0.5.0. On a Pi, close the event
+   first: that leads to the start screen.
 2. **Gates on, internet or not:** open an event, then **Hardware → Update 4
    gates**. They update one after another, each with its progress in its row.
 
@@ -22,7 +23,7 @@ is always safe: nothing updates by itself.
 
 | What could go wrong | Why it doesn't |
 |---|---|
-| An update in the middle of a rally | The server updates only in the lobby (without a screen: under Setup), and not while the last opened event is *Running* or has an active stage. Gates update only while no stage is active |
+| An update in the middle of a rally | The server updates only in the lobby, so with no event open, and not while the last opened event is *Running* or has an active stage. Gates update only while no stage is active |
 | Gates have no internet at the track | The server's package contains the gate software of the same version |
 | Gate and server versions mixed up | One version number for everything. A gate only ever goes to the server's version |
 | A gate goes backwards at another club's older server | Never offered, and the gate refuses. Hardware says "newer than this server" instead |
@@ -312,8 +313,8 @@ fixes on the gate itself is listed in `deploy/CLAUDE.md`.
 ## Server on a Pi
 
 **The Pi runs the standalone package too**, started at boot and after a crash by
-systemd. So it updates exactly like the laptop and has the same *New event*,
-*Open*, *Import*, *Download* and backup after every stage.
+systemd. So it updates exactly like the laptop and has the same start
+screen and backup after every stage.
 
 Built; how it is set up is in `deployment-modes.md` "On a Raspberry Pi". What it
 has that the laptop doesn't:
@@ -322,8 +323,8 @@ has that the laptop doesn't:
   systemd unit;
 - **a start without the lobby** (`NO_SCREEN=1`): after a power cut the Pi goes
   straight back into its event;
-- the update button under Setup as well, since nobody passes the lobby there.
-  It restarts into the lobby for the check and then opens the event again;
+- an update that ends in the event again: it restarts into the lobby for the
+  check, then opens the event;
 - **the organiser's setup QR code in the lobby too:** a new Pi has no event and no
   browser of its own, so without it nobody could log in to create the first one;
 - `rally-gate-reset-admin`.

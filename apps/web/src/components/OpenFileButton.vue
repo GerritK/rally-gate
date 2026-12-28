@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ApiErrorCode } from '@rally-gate/shared';
-import { notify, t, useConfirm } from '@rally-gate/ui';
+import { t, useConfirm } from '@rally-gate/ui';
 import { ref } from 'vue';
 import { ApiError } from '../api/client';
 import { importEvent } from '../api/event';
 import { eventName } from '../format';
 
-/** A `.rallygate` file from elsewhere into the folder; not opened. */
-const emit = defineEmits<{ imported: [] }>();
+/** Copies a `.rallygate` file from elsewhere into the folder, to be opened. */
+const emit = defineEmits<{ imported: [file: string] }>();
 const input = ref<HTMLInputElement | null>(null);
 const busy = ref(false);
 const confirm = useConfirm();
@@ -40,9 +40,7 @@ async function onPicked() {
   busy.value = true;
   try {
     const done = await upload(file);
-    if (!done) return;
-    notify(t('events.imported', { name: eventName(done.file) }));
-    emit('imported');
+    if (done) emit('imported', done.file);
   } finally {
     busy.value = false;
   }
@@ -52,11 +50,11 @@ async function onPicked() {
 <template>
   <v-btn
     v-bind="$attrs"
-    prepend-icon="mdi-upload"
+    prepend-icon="mdi-folder-open-outline"
     :loading="busy"
     @click="input?.click()"
   >
-    {{ $t('events.import') }}
+    {{ $t('events.openFile') }}
   </v-btn>
   <input
     ref="input"

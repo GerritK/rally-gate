@@ -93,7 +93,8 @@ clock never jumps mid-stage, it works before chrony's first sync, and
 off). Gates use the *name*, not a service browse: gate-agent (MQTT) and chrony
 (time) both resolve it through plain `getaddrinfo`, so there is no discovery
 code on the gate at all. That needs `avahi-daemon` + `libnss-mdns`, which the
-gate installer installs and checks with `getent hosts`.
+gate installer installs and checks with `getent hosts`. The lobby announces it
+too: a phone opens a server without a screen by that name.
 
 - Only reachable LAN IPv4 addresses are advertised. bonjour-service would
   announce every address, and nss-mdns picks one, so a Hyper-V switch or

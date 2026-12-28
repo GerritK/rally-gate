@@ -14,7 +14,6 @@ import {
 } from 'node:fs';
 import { createServer, Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { DataSource } from 'typeorm';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -267,7 +266,7 @@ describe('UpdatesService', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it('waits while the event the lobby would continue with is running', async () => {
+  it('waits while the event opened last is running', async () => {
     release('v0.5.0');
     await service.findUpdate();
     const file = event('Eifel', 'RUNNING', 'v0.4.0');
@@ -282,7 +281,7 @@ describe('UpdatesService', () => {
     expect(service.state().progress).toBeNull();
   });
 
-  it('waits for a stage active without a running rally, in the lobby too', async () => {
+  it('waits for a stage active without a running rally', async () => {
     release('v0.5.0');
     await service.findUpdate();
     const file = event('Eifel', 'SETUP', 'v0.4.0');
@@ -324,37 +323,6 @@ describe('UpdatesService', () => {
     event('Eifel', 'RUNNING', 'v0.5.0');
     setCurrent({ version: 'v0.5.0', previous: 'v0.4.0' });
     service.back();
-    expect(emit).toHaveBeenCalledWith('app.restart');
-  });
-
-  it('with an event open, waits for its stage, also one activated meanwhile', async () => {
-    mockVersion = 'v0.4.0';
-    setCurrent({ version: 'v0.4.0', previous: 'v0.4.0' });
-    release('v0.5.0');
-    service = new UpdatesService(
-      { emit } as unknown as EventEmitter2,
-      {} as DataSource,
-    );
-    jest.spyOn(service['logger'], 'error').mockImplementation(() => {});
-    await service.findUpdate();
-    const file = event('Eifel', 'SETUP', 'v0.4.0');
-    const db = new Database(join(dir, 'events', file));
-    db.exec('CREATE TABLE stage (id TEXT, status TEXT)');
-    service.start();
-    db.exec("INSERT INTO stage VALUES ('SD', 'ACTIVE')");
-    expect(await finished()).toBe('updateWhileStageActive');
-    const refused = expect.objectContaining({
-      response: expect.objectContaining({
-        code: 'updateWhileStageActive',
-      }) as unknown,
-    }) as Error;
-    expect(() => service.start()).toThrow(refused);
-    expect(() => service.back()).toThrow(refused);
-    db.exec("UPDATE stage SET status = 'CLOSED'");
-    db.close();
-    expect(emit).not.toHaveBeenCalled();
-    service.start();
-    expect(await finished()).toBeNull();
     expect(emit).toHaveBeenCalledWith('app.restart');
   });
 

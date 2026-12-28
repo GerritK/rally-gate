@@ -317,9 +317,7 @@
   "setup": {
     "back": "Back to Setup",
     "rallySaved": "Rally details saved",
-    "event": "Event",
     "newEvent": "New event",
-    "openEvent": "Open event",
     "rallyName": "Rally name",
     "date": "Date",
     "dateOptional": "Date (optional)",
@@ -333,18 +331,14 @@
     "displayHint": "Crew names, flags and the podium.",
     "eventCreated": "Event created",
     "createAndOpen": "Create and open",
-    "newEventHint": "A new, empty event file. The current one stays as it is.",
-    "onThisComputer": "{n} on this computer",
-    "lastChanged": "Last changed",
-    "isOpen": "Open",
-    "open": "Open",
+    "newEventHint": "A new, empty event file. The others stay as they are.",
     "opening": "Opening {name}…",
     "serverNotBack": "The server did not come back with {file}"
   },
   "lobby": {
-    "title": "Choose an event",
-    "hint": "No event is open yet. Continue with the last one, open another or create a new one.",
-    "continue": "Continue with {name}",
+    "new": "New",
+    "recent": "Recently opened",
+    "empty": "No event on this computer yet. Create one with + New.",
     "waitingTitle": "No event open yet",
     "waitingText": "The organiser is choosing the event on the server. This page opens it by itself."
   },
@@ -366,7 +360,8 @@
     "back": "Back to {version}",
     "backTitle": "Back to {version}?",
     "backText": "No event has been open in {running}, so all of them open in {version}. You can update again at any time.",
-    "backTextEvents": "These events were open in {running} and don't open in {version}: {events}. Opening one offers its copy from before the update, which lacks everything entered since. An event created in {running} has no copy."
+    "backTextEvents": "These events were open in {running} and don't open in {version}: {events}. Opening one offers its copy from before the update, which lacks everything entered since. An event created in {running} has no copy.",
+    "availableShort": "{version} available"
   },
   "events": {
     "openCopy": "Open the copy",
@@ -374,15 +369,18 @@
     "delete": "Delete event",
     "deleteTitle": "Delete {name}?",
     "deleteText": "The event file is deleted for good, with every stage, entry and time in it. Download it first to keep a copy.",
-    "deleteTextBackups": "The event file is deleted with every stage, entry and time in it. The backups the server made of it stay in the Backups folder, and Import brings one back, unless you delete them too.",
+    "deleteTextBackups": "The event file is deleted with every stage, entry and time in it. The backups the server made of it stay in the Backups folder, and Open file … brings one back, unless you delete them too.",
     "deleteWithBackups": "Delete with backups",
     "deleted": "{name} deleted",
     "download": "Download",
-    "import": "Import",
-    "imported": "{name} imported",
     "replaceTitle": "{name} already exists. Replace it?",
-    "replaceText": "The event of that name in this computer's list is deleted for good, with every stage, entry and time in it, and the imported file takes its place.",
-    "replace": "Replace event"
+    "replaceText": "The event of that name in this computer's list is deleted for good, with every stage, entry and time in it, and the chosen file takes its place.",
+    "replace": "Replace event",
+    "openFile": "Open file …",
+    "details": "Name, date and location",
+    "downloadCopy": "Download a copy",
+    "close": "Close event",
+    "closing": "Closing {name}…"
   },
   "checkIn": {
     "title": "Check-in",
@@ -718,7 +716,7 @@
     "eventFileExists": "{file} already exists.",
     "eventFileNotFound": "There is no event file {file}.",
     "eventFixedByConfig": "This server's event is fixed by its configuration and can't be switched here.",
-    "closeStageBeforeSwitch": "A stage is active. Close it before switching events.",
+    "closeStageBeforeSwitch": "A stage is active. Close it before closing or switching the event.",
     "eventIsOpen": "{file} is the open event and can't be deleted or replaced.",
     "eventNeedsNewerVersion": "{file} was last opened with version {version}, and this is {running}. Open it with {version} or newer.",
     "eventNeedsNewerVersionOrCopy": "{file} was last opened with version {version}, and this is {running}. Open it with {version} or newer. {copy} opens here: the event as it was before that version.",

@@ -67,7 +67,7 @@ One line each; the linked doc has the detail. History is in git.
 - **Gate health:** chrony state and versions in the heartbeat, "Shut down
   all gates" (`architecture.md`). Not yet tried on a Pi.
 - **Deployment:** one standalone package for laptops and a server on a Pi,
-  built in CI, Pi installers, new / open event, known gates
+  built in CI, Pi installers, new / open / close event, known gates
   (`deployment-modes.md`); ESP32 gate images on every release, flashed from
   the browser (`esp32-gate.md` "Installing").
 - **English and German** in both web UIs, PDFs included (`api.md` for

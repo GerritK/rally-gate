@@ -9,12 +9,14 @@ import {
   SUPPORT_URL,
   t,
 } from '@rally-gate/ui';
-import { session, sessionName } from './api/auth';
+import { can, session, sessionName } from './api/auth';
 import { fetchEventInfo } from './api/event';
 import { fetchRallyInfo, rallyName, rallyStatus } from './api/rally-info';
 import { liveStatus } from './api/live';
 import { serverNow, syncServerClock } from './api/time';
 import { fetchServerVersion, serverVersion } from './api/version';
+import EventMenu from './components/EventMenu.vue';
+import EventSwitchOverlay from './components/EventSwitchOverlay.vue';
 import { loadDisplaySettings } from './crew';
 import { eventName, RALLY_STATUS_DISPLAY } from './format';
 import { useRoute, useRouter } from 'vue-router';
@@ -30,6 +32,10 @@ const router = useRouter();
 const loggedIn = computed(() => !!session.value?.role);
 /** The lobby has no event yet: no drawer, status or event name. */
 const inEvent = computed(() => loggedIn.value && !session.value?.lobby);
+/** The organiser's lobby brings its own frame. */
+const startScreen = computed(
+  () => loggedIn.value && !inEvent.value && route.path === '/lobby',
+);
 /** By first path segment: sub-pages (/setup/stages, /hardware/gates/…,
  *  /results/stages/…) aren't nested routes, so the link's own active state
  *  misses them. */
@@ -41,6 +47,8 @@ const pageName = computed(() => {
 });
 /** For an event whose rally details were never filled in. */
 const fileName = ref('');
+/** Null when config fixes the event. */
+const file = ref<string | null>(null);
 
 watchEffect(() => {
   const event = rallyName.value || fileName.value;
@@ -85,8 +93,10 @@ watch(loggedIn, (now) => {
 watch(
   inEvent,
   async (now) => {
-    const { file } = now ? await fetchEventInfo() : { file: null };
-    if (file) fileName.value = eventName(file);
+    if (!now) return;
+    const info = await fetchEventInfo();
+    if (info.file) fileName.value = eventName(info.file);
+    file.value = info.switchable ? info.file : null;
   },
   { immediate: true },
 );
@@ -104,7 +114,7 @@ onMounted(() => {
     <!-- Dark, not primary: orange is kept for the one main action on a page
          (packages/ui/theme.ts). The logo names the product, so the title is
          just the open event. -->
-    <v-app-bar>
+    <v-app-bar v-if="!startScreen">
       <template #prepend>
         <v-app-bar-nav-icon
           v-if="inEvent"
@@ -122,7 +132,12 @@ onMounted(() => {
             class="app-bar-logo"
           />
           <div class="app-bar-event">
-            {{ rallyName || fileName }}
+            <EventMenu
+              v-if="inEvent && can('setup')"
+              :name="rallyName || fileName"
+              :file="file"
+            />
+            <template v-else>{{ rallyName || fileName }}</template>
           </div>
         </div>
       </v-app-bar-title>
@@ -247,11 +262,12 @@ onMounted(() => {
       </template>
     </v-navigation-drawer>
     <v-main>
-      <v-container fluid class="py-6">
+      <v-container fluid :class="startScreen ? 'pa-0' : 'py-6'">
         <h1 class="d-sr-only">{{ pageName }}</h1>
         <router-view />
       </v-container>
     </v-main>
+    <EventSwitchOverlay />
     <RallyFeedback />
   </v-app>
 </template>
