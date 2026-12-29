@@ -10,8 +10,9 @@ export interface RallyInfo {
 }
 
 /** Kept current by the calls below and by every page's live stream, so the
- * app bar follows a rename or a status change without a reload. */
-export const rallyName = ref('');
+ * app bar and Setup follow a rename or a status change without a reload. */
+export const rallyInfo = ref<RallyInfo | null>(null);
+export const rallyName = computed(() => rallyInfo.value?.name ?? '');
 export const rallyStatus = ref(RallyStatus.SETUP);
 
 /** For a control the server refuses in these statuses (`@LockedWhen`);
@@ -22,7 +23,7 @@ export const lockedWhen = (...statuses: RallyStatus[]) =>
 export function applyRallyInfo(
   info: (RallyInfo & { status: RallyStatus }) | null,
 ): void {
-  rallyName.value = info?.name ?? '';
+  rallyInfo.value = info;
   rallyStatus.value = info?.status ?? RallyStatus.SETUP;
 }
 

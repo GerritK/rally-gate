@@ -494,6 +494,8 @@ writing UI, check this list:
   `VersionInfo` (the version, the way back to the previous one, a newer one with
   its dialog and progress).
 - `EventMenu`: the event's name in the app bar and its menu.
+  `EventDetailsDialog` edits name, date and location, from that menu and from
+  Setup.
   `EventSwitchOverlay` covers the page while the server switches or closes.
 - `FormDialog`: every add/edit dialog (see Editing): saves on Enter, keeps
   a server error inside, asks before discarding, fullscreen on phones. The

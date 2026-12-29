@@ -8,7 +8,7 @@ import {
 } from '@rally-gate/ui';
 import { deleteEvent, downloadUrl, type EventFile } from '../api/event';
 import { serverNow } from '../api/time';
-import { eventName, parseDay, RALLY_STATUS_DISPLAY } from '../format';
+import { dateAndPlace, eventName, RALLY_STATUS_DISPLAY } from '../format';
 import { lastUsed } from '../last-used';
 import StatusChip from './StatusChip.vue';
 
@@ -19,18 +19,6 @@ const confirm = useConfirm();
 const choose = useChoice();
 
 const nameOf = (event: EventFile) => event.name ?? eventName(event.file);
-
-const dateAndPlace = ({ date, location }: EventFile) =>
-  [
-    parseDay(date)?.toLocaleDateString(currentLocale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }),
-    location,
-  ]
-    .filter(Boolean)
-    .join(' · ');
 
 async function onDelete(event: EventFile) {
   const { file, backups } = event;

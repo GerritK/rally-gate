@@ -9,9 +9,10 @@ day.
 
 ## 1. The rally and its stages
 
-Name, date and location are in the menu behind the event's name at the top:
-**Name, date and location**. **Setup** holds everything else about the event.
+**Setup** holds everything about the event.
 
+- **Name, date and location**: also in the menu behind the event's name at the
+  top.
 - **Classes** (optional): *main classes* split the field (4WD, 2WD);
   *categories* cut across them (Rookie, Stock). Results can be shown and
   printed for any combination.

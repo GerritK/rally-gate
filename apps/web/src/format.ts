@@ -272,6 +272,22 @@ export function parseDay(day: string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/** "28.12.2026 · Mayen", or what there is of it. */
+export const dateAndPlace = (event: {
+  date?: string | null;
+  location?: string | null;
+}) =>
+  [
+    parseDay(event.date)?.toLocaleDateString(currentLocale(), {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }),
+    event.location,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 export function entryName(entries: Entry[], entryId: string): string {
   const entry = entries.find((v) => v.id === entryId);
   return entry ? `#${entry.startNumber} ${driverName(entry)}` : entryId;
