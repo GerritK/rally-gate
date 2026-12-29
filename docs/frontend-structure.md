@@ -16,7 +16,7 @@ only (`auth.md` "Who sees what"), who may change what is `auth.md` too.
 | `/entries/:entryId` | Entries | one entry: crew with Edit, then the dialog's parts as cards (Crew, Car, Registration); Times per stage with position, gap and status, the overall standing; Penalties with what each costs and Add penalties. Result rows open it too |
 | `/hardware` | Hardware | gate roster: health, one clock chip saying in sync, imprecise or out of sync (the worse of measured offset and chrony, both values in its tooltip and on the gate's page), last read with the car it matched (gate and transponder tests before the rally), pairing, shut down all gates; a row opens the gate. Gates known to this computer: add to this event, forget (standalone only) |
 | `/hardware/gates/:gateId` | Hardware | one gate: status, clock, address with a link to its gate-config, version, rename; its assignments on every stage; its last 100 detections, live, with clock correction and what became of each |
-| `/setup` | Setup | the rally status with what it locks, Start rally (behind the pre-start check), Close rally (confirmed, names the stages it closes), Reopen in ⋮ (confirmed); tiles to Stages, Classes, Start, Scoring and Display. The app bar's cog links here |
+| `/setup` | Setup | the rally status with what it locks, Start rally (behind the pre-start check), Close rally (confirmed, names the stages it closes), Reopen in ⋮ (confirmed); a tile with the event's name, date and location, which opens their dialog (organiser only), and tiles to Stages, Classes, Start, Scoring and Display. The app bar's cog links here |
 | `/setup/stages` | Setup | stage list, create |
 | `/setup/stages/:stageId` | Setup | edit stage (scoring and start mode included, a timetable's first start and interval), its gate assignments (active state read-only) |
 | `/setup/classes` | Setup | entry classes table: add/rename/delete, main class or category, entry count. Assigned on Entries |
@@ -122,7 +122,7 @@ only (`auth.md` "Who sees what"), who may change what is `auth.md` too.
   event. The way back is **Close event** in the menu behind the event's name in
   the app bar (`EventMenu`, organiser only), refused while a stage is active.
   The menu also holds what concerns the event as a whole: name, date and
-  location, and a copy to download. Known gates are on Hardware, where gates are
+  location (on Setup too), and a copy to download. Known gates are on Hardware, where gates are
   looked for.
 - **Switching events reloads the whole app** rather than refetching: every
   page holds the old event's data, and there is no store to reset.

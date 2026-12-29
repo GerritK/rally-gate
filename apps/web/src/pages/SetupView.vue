@@ -3,7 +3,7 @@ import { useLoad } from '../load';
 import LoadedPage from '../components/LoadedPage.vue';
 import { can } from '../api/auth';
 import { RallyStatus, StageStatus } from '@rally-gate/shared';
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import { useDisplay } from 'vuetify';
 import { fetchEntries } from '../api/entries';
 import { fetchEntryClasses } from '../api/entry-classes';
@@ -12,12 +12,19 @@ import { fetchGates } from '../api/gates';
 import {
   changeRallyStatus,
   fetchRallyInfo,
+  rallyInfo,
   rallyStatus,
 } from '../api/rally-info';
 import { fetchStages } from '../api/stages';
 import { serverNow } from '../api/time';
+import EventDetailsDialog from '../components/EventDetailsDialog.vue';
 import StatusChip from '../components/StatusChip.vue';
-import { isOnline, isReady, RALLY_STATUS_DISPLAY } from '../format';
+import {
+  dateAndPlace,
+  isOnline,
+  isReady,
+  RALLY_STATUS_DISPLAY,
+} from '../format';
 import { preStartCheck, type CheckFinding } from '../pre-start-check';
 import { notify, t, useConfirm } from '@rally-gate/ui';
 
@@ -27,6 +34,7 @@ const { smAndDown } = useDisplay();
  *  then, not as it was when the page opened. */
 const findings = ref<CheckFinding[] | null>(null);
 const changing = ref(false);
+const details = useTemplateRef('details');
 
 async function changeStatus(
   action: 'start' | 'close' | 'reopen',
@@ -194,7 +202,26 @@ const load = useLoad(fetchRallyInfo);
       </v-card>
     </v-dialog>
 
+    <EventDetailsDialog ref="details" />
+
     <div class="rg-setup-tiles">
+      <v-card
+        prepend-icon="mdi-pencil-outline"
+        v-bind="
+          can('setup')
+            ? { tag: 'button', type: 'button', onClick: () => details?.open() }
+            : {}
+        "
+      >
+        <v-card-title>{{ $t('events.details') }}</v-card-title>
+        <v-card-text v-if="rallyInfo">
+          {{
+            [rallyInfo.name, dateAndPlace(rallyInfo)]
+              .filter(Boolean)
+              .join(' · ')
+          }}
+        </v-card-text>
+      </v-card>
       <v-card to="/setup/stages" prepend-icon="mdi-flag-checkered">
         <v-card-title>{{ $t('stages.title') }}</v-card-title>
         <v-card-text>{{ $t('setup.stagesHint') }}</v-card-text>
@@ -234,6 +261,13 @@ const load = useLoad(fetchRallyInfo);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+/* The one tile that opens a dialog: a button centres its content. */
+.rg-setup-tiles > button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: start;
 }
 @media (max-width: 599px) {
   .rg-setup-tiles {

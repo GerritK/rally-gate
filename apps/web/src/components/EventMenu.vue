@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { t } from '@rally-gate/ui';
-import { ref } from 'vue';
+import { useTemplateRef } from 'vue';
 import { closeEvent, downloadUrl } from '../api/event';
-import {
-  fetchRallyInfo,
-  saveRallyInfo,
-  type RallyInfo,
-} from '../api/rally-info';
-import { isoDay, parseDay, required } from '../format';
-import FormDialog from './FormDialog.vue';
+import EventDetailsDialog from './EventDetailsDialog.vue';
 
 /** The open event's name in the app bar, and what concerns the event as a
  *  whole behind it. For the organiser. */
@@ -18,28 +12,7 @@ const props = defineProps<{
   file: string | null;
 }>();
 
-const dialog = ref(false);
-const draft = ref<{ name: string; date: Date | null; location: string }>({
-  name: '',
-  date: null,
-  location: '',
-});
-
-/** Loaded before it opens: FormDialog compares with what it opened with. */
-async function onDetails() {
-  const info = await fetchRallyInfo();
-  draft.value = {
-    name: info?.name ?? '',
-    date: parseDay(info?.date),
-    location: info?.location ?? '',
-  };
-  dialog.value = true;
-}
-
-const save = (): Promise<RallyInfo> => {
-  const { name, date, location } = draft.value;
-  return saveRallyInfo({ name, date: date && isoDay(date), location });
-};
+const details = useTemplateRef('details');
 </script>
 
 <template>
@@ -58,7 +31,7 @@ const save = (): Promise<RallyInfo> => {
       <v-list-item
         prepend-icon="mdi-pencil-outline"
         :title="t('events.details')"
-        @click="onDetails"
+        @click="details?.open()"
       />
       <template v-if="props.file">
         <v-list-item
@@ -77,29 +50,7 @@ const save = (): Promise<RallyInfo> => {
     </v-list>
   </v-menu>
 
-  <FormDialog
-    v-model="dialog"
-    :title="t('events.details')"
-    :form="draft"
-    :save="save"
-    :saved="t('setup.rallySaved')"
-  >
-    <v-text-field
-      v-model="draft.name"
-      :label="t('setup.rallyName')"
-      :rules="[required]"
-      autofocus
-    />
-    <v-date-input
-      v-model="draft.date"
-      :label="t('setup.dateOptional')"
-      clearable
-    />
-    <v-text-field
-      v-model="draft.location"
-      :label="t('setup.locationOptional')"
-    />
-  </FormDialog>
+  <EventDetailsDialog ref="details" />
 </template>
 
 <style scoped>
