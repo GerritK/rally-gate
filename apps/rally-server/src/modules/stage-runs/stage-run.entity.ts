@@ -3,13 +3,13 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 /**
  * No `status` column — STARTED/FINISHED/DNF is derived from
  * `finishTime`, `dnf` and `voided`, see `deriveStageRunStatus` in
- * `stage-runs.service.ts`. Storing it separately would let it drift out of
+ * `stage-run-rules.ts`. Storing it separately would let it drift out of
  * sync with the timestamps it's supposed to summarize.
  *
  * **Several rows per (entryId, stageId) are allowed** — a red-flagged stage
  * gets re-run, and the earlier attempt is kept as evidence rather than
  * overwritten. A shakedown also keeps every run the car drove. Results take
- * the fastest finished one (`countingRuns` in `stage-runs.service.ts`).
+ * the fastest finished one (`countingRuns` in `stage-run-rules.ts`).
  */
 @Entity()
 /**

@@ -16,6 +16,7 @@ import { Stage } from '../stages/stage.entity';
 import { StagesService } from '../stages/stages.service';
 import { StageRun } from '../stage-runs/stage-run.entity';
 import { StageRunsService } from '../stage-runs/stage-runs.service';
+import { StartSlotsService } from '../stage-runs/start-slots.service';
 import { EntriesService } from '../entries/entries.service';
 import { StartOrderService } from './start-order.service';
 
@@ -73,6 +74,8 @@ function makeService(
   };
   const stageRunsService = {
     findByStage: jest.fn().mockResolvedValue(runs),
+  };
+  const startSlotsService = {
     createTimetableRuns: jest.fn().mockResolvedValue(undefined),
     slotChangesSince: jest
       .fn()
@@ -88,8 +91,9 @@ function makeService(
       get: jest.fn((key: string) => Promise.resolve(settings[key] ?? null)),
     } as unknown as SettingsService,
     stageRunsService as unknown as StageRunsService,
+    startSlotsService as unknown as StartSlotsService,
   );
-  return { service, stagesService, classification, stageRunsService };
+  return { service, stagesService, classification, startSlotsService };
 }
 
 const order = async (service: StartOrderService, stageId = 'SS2') =>
@@ -369,16 +373,17 @@ describe('StartOrderService', () => {
         ...timetable,
         status: StageStatus.ACTIVE,
       };
-      const { service, stageRunsService } = makeService(
+      const { service, startSlotsService } = makeService(
         {},
         {},
         stage,
         withOut.filter((v) => v.id !== 'c' && v.id !== 'e'),
       );
       await service.freezeOnActivation(stage as unknown as Stage);
-      expect(stageRunsService.createTimetableRuns).toHaveBeenCalledWith('SS2', [
-        { entryId: 'b', slot: new Date(at(30_000)) },
-      ]);
+      expect(startSlotsService.createTimetableRuns).toHaveBeenCalledWith(
+        'SS2',
+        [{ entryId: 'b', slot: new Date(at(30_000)) }],
+      );
     });
   });
 });

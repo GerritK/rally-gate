@@ -19,10 +19,8 @@ import { countsInOverall } from '../stages/stages.service';
 import { apiError } from '../../common/api-error';
 import { GateAssignmentsService } from '../gates/gate-assignments.service';
 import { GatesService } from '../gates/gates.service';
-import {
-  deriveStageRunStatus,
-  StageRunsService,
-} from '../stage-runs/stage-runs.service';
+import { deriveStageRunStatus } from '../stage-runs/stage-run-rules';
+import { StageRunsService } from '../stage-runs/stage-runs.service';
 import { StagesService } from '../stages/stages.service';
 import { SettingsService } from '../settings/settings.service';
 import { PenaltiesService } from '../penalties/penalties.service';

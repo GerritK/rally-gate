@@ -17,7 +17,9 @@ import { ChangeRecord } from '../changes/change-record.entity';
 import { DidNotStart } from '../stage-runs/did-not-start.entity';
 import { StageRun } from '../stage-runs/stage-run.entity';
 import { StageSplit } from '../stage-runs/stage-split.entity';
+import { RunCorrectionsService } from '../stage-runs/run-corrections.service';
 import { StageRunsService } from '../stage-runs/stage-runs.service';
+import { StartSlotsService } from '../stage-runs/start-slots.service';
 import { DetectionEventRecord } from './detection-event.entity';
 import { DetectionsService } from './detections.service';
 
@@ -45,6 +47,8 @@ describe('start paths', () => {
   };
   let roles: Record<string, GateRole>;
   let runs: StageRunsService;
+  let slots: StartSlotsService;
+  let corrections: RunCorrectionsService;
   let detections: DetectionsService;
   let emitter: { emit: jest.Mock };
   let stageChanged: jest.Mock;
@@ -100,7 +104,21 @@ describe('start paths', () => {
       dataSource.getRepository(StageSplit),
       stagesService as never,
       emitter as never,
+      dataSource.getRepository(DidNotStart),
+    );
+    slots = new StartSlotsService(
+      dataSource.getRepository(StageRun),
+      runs,
+      stagesService as never,
+      emitter as never,
       settings as never,
+    );
+    corrections = new RunCorrectionsService(
+      dataSource.getRepository(StageRun),
+      dataSource.getRepository(StageSplit),
+      runs,
+      stagesService as never,
+      emitter as never,
       dataSource.getRepository(DidNotStart),
     );
     detections = new DetectionsService(
@@ -129,6 +147,7 @@ describe('start paths', () => {
           Promise.resolve(ENTRIES.find((e) => e.id === id) ?? null),
       } as never,
       runs,
+      slots,
       stagesService as never,
       emitter as never,
     );
@@ -183,7 +202,7 @@ describe('start paths', () => {
     });
 
     it('refuses a countdown', async () => {
-      await expect(runs.startCountdown('v1', 'SS1', null)).rejects.toThrow(
+      await expect(slots.startCountdown('v1', 'SS1', null)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -192,7 +211,7 @@ describe('start paths', () => {
   describe('manual slots', () => {
     it('times from the slot, not the start passing', async () => {
       const before = Date.now();
-      const queued = await runs.startCountdown('v1', 'SS1', 'device-1');
+      const queued = await slots.startCountdown('v1', 'SS1', 'device-1');
       const slot = queued.plannedStartTime!;
 
       expect(slot.getTime()).toBeGreaterThanOrEqual(
@@ -210,7 +229,7 @@ describe('start paths', () => {
     });
 
     it('records who started the countdown', async () => {
-      const queued = await runs.startCountdown('v1', 'SS1', 'device-1');
+      const queued = await slots.startCountdown('v1', 'SS1', 'device-1');
       const [change] = await dataSource.getRepository(ChangeRecord).find();
       expect(change).toMatchObject({
         action: ChangeAction.COUNTDOWN_STARTED,
@@ -220,7 +239,7 @@ describe('start paths', () => {
     });
 
     it('times a car the start gate missed from its slot', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -233,7 +252,7 @@ describe('start paths', () => {
     });
 
     it('ignores a finish before the slot, so no duration is zero or negative', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -246,7 +265,7 @@ describe('start paths', () => {
     });
 
     it('ignores a split before the slot', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -257,8 +276,8 @@ describe('start paths', () => {
     });
 
     it('queues the next slot at least the minimum gap after the last', async () => {
-      const first = await runs.startCountdown('v1', 'SS1', null);
-      const second = await runs.startCountdown('v2', 'SS1', null);
+      const first = await slots.startCountdown('v1', 'SS1', null);
+      const second = await slots.startCountdown('v2', 'SS1', null);
 
       expect(
         second.plannedStartTime!.getTime() - first.plannedStartTime!.getTime(),
@@ -267,8 +286,8 @@ describe('start paths', () => {
 
     it('gives two countdowns at once two different slots', async () => {
       const [a, b] = await Promise.all([
-        runs.startCountdown('v1', 'SS1', null),
-        runs.startCountdown('v2', 'SS1', null),
+        slots.startCountdown('v1', 'SS1', null),
+        slots.startCountdown('v2', 'SS1', null),
       ]);
       expect(
         Math.abs(a.plannedStartTime!.getTime() - b.plannedStartTime!.getTime()),
@@ -276,15 +295,15 @@ describe('start paths', () => {
     });
 
     it('refuses a countdown for a car already queued', async () => {
-      await runs.startCountdown('v1', 'SS1', null);
-      await expect(runs.startCountdown('v1', 'SS1', null)).rejects.toThrow(
+      await slots.startCountdown('v1', 'SS1', null);
+      await expect(slots.startCountdown('v1', 'SS1', null)).rejects.toThrow(
         ConflictException,
       );
     });
 
     it('refuses a countdown on a stage that is not active', async () => {
       stage.status = StageStatus.NOT_STARTED;
-      await expect(runs.startCountdown('v1', 'SS1', null)).rejects.toThrow(
+      await expect(slots.startCountdown('v1', 'SS1', null)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -297,7 +316,7 @@ describe('start paths', () => {
 
   describe('jump start', () => {
     it('keeps the earliest start passing, so a repeat changes nothing', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -315,15 +334,15 @@ describe('start paths', () => {
     });
 
     it('may be dismissed only when it is one, and records it', async () => {
-      const queued = await runs.startCountdown('v1', 'SS1', null);
+      const queued = await slots.startCountdown('v1', 'SS1', null);
       await pass('START', queued.plannedStartTime!, -100, '111');
       // Within the 200 ms tolerance: no jump start.
-      await expect(runs.dismissJumpStart(queued.id, null)).rejects.toThrow(
+      await expect(slots.dismissJumpStart(queued.id, null)).rejects.toThrow(
         ConflictException,
       );
 
       await pass('START', queued.plannedStartTime!, -500, '111');
-      const dismissed = await runs.dismissJumpStart(queued.id, 'device-1');
+      const dismissed = await slots.dismissJumpStart(queued.id, 'device-1');
       expect(dismissed.jumpStartDismissed).toBe(true);
       expect(
         await dataSource
@@ -333,7 +352,7 @@ describe('start paths', () => {
     });
 
     it('leaves a transponder passing far from its slot untimed', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -350,8 +369,8 @@ describe('start paths', () => {
       (await allRuns()).find((r) => r.entryId === entryId)!.startPassingAt;
 
     it('gives a stalled car its own late passing, not the next car a jump start', async () => {
-      const first = await runs.startCountdown('v1', 'SS1', null);
-      await runs.startCountdown('v2', 'SS1', null);
+      const first = await slots.startCountdown('v1', 'SS1', null);
+      await slots.startCountdown('v2', 'SS1', null);
 
       // v1 leaves 25 s late, 5 s before v2's slot.
       const record = await pass('START', first.plannedStartTime!, 25_000);
@@ -361,8 +380,8 @@ describe('start paths', () => {
     });
 
     it('gives a passing after a no-show to the latest begun slot', async () => {
-      await runs.startCountdown('v1', 'SS1', null);
-      const second = await runs.startCountdown('v2', 'SS1', null);
+      await slots.startCountdown('v1', 'SS1', null);
+      const second = await slots.startCountdown('v2', 'SS1', null);
 
       // v1 never came; v2 leaves on time.
       const record = await pass('START', second.plannedStartTime!, 300);
@@ -372,8 +391,8 @@ describe('start paths', () => {
     });
 
     it('falls back to the nearest slot, so a jump start is still caught', async () => {
-      const first = await runs.startCountdown('v1', 'SS1', null);
-      const second = await runs.startCountdown('v2', 'SS1', null);
+      const first = await slots.startCountdown('v1', 'SS1', null);
+      const second = await slots.startCountdown('v2', 'SS1', null);
       await pass('START', first.plannedStartTime!, 100, '111');
 
       const record = await pass('START', second.plannedStartTime!, -2_000);
@@ -385,7 +404,7 @@ describe('start paths', () => {
     });
 
     it('leaves a beam passing outside every window for a marshal', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -399,7 +418,7 @@ describe('start paths', () => {
 
   describe('combined start/finish gate on a slot stage', () => {
     it('reads passings before slot + minimum as the start, the next as the finish', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -414,7 +433,7 @@ describe('start paths', () => {
     });
 
     it('assigns a beam start passing, but not one after the minimum', async () => {
-      const { plannedStartTime: slot } = await runs.startCountdown(
+      const { plannedStartTime: slot } = await slots.startCountdown(
         'v1',
         'SS1',
         null,
@@ -429,14 +448,14 @@ describe('start paths', () => {
 
   describe('re-run after a void', () => {
     it('refuses a countdown for a finished car until its run is voided', async () => {
-      const first = await runs.startCountdown('v1', 'SS1', null);
+      const first = await slots.startCountdown('v1', 'SS1', null);
       await pass('FINISH', first.plannedStartTime!, 60_000, '111');
-      await expect(runs.startCountdown('v1', 'SS1', null)).rejects.toThrow(
+      await expect(slots.startCountdown('v1', 'SS1', null)).rejects.toThrow(
         ConflictException,
       );
 
-      await runs.voidRun(first.id, null);
-      const rerun = await runs.startCountdown('v1', 'SS1', null);
+      await corrections.voidRun(first.id, null);
+      const rerun = await slots.startCountdown('v1', 'SS1', null);
       expect(rerun.attempt).toBe(2);
       await pass('START', rerun.plannedStartTime!, -1_000, '111');
 
@@ -452,16 +471,16 @@ describe('start paths', () => {
     });
 
     it('makes every countdown the next run of the car', async () => {
-      const first = await runs.startCountdown('v1', 'SS1', null);
+      const first = await slots.startCountdown('v1', 'SS1', null);
       await pass('FINISH', first.plannedStartTime!, 60_000, '111');
-      const second = await runs.startCountdown('v1', 'SS1', null);
+      const second = await slots.startCountdown('v1', 'SS1', null);
 
       expect(second).toMatchObject({ attempt: 2, run: 2 });
     });
 
     it('still refuses one while the car is on stage', async () => {
-      await runs.startCountdown('v1', 'SS1', null);
-      await expect(runs.startCountdown('v1', 'SS1', null)).rejects.toThrow(
+      await slots.startCountdown('v1', 'SS1', null);
+      await expect(slots.startCountdown('v1', 'SS1', null)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -469,8 +488,8 @@ describe('start paths', () => {
 
   describe('cancel', () => {
     it('deletes the slot, records it and tells the screens', async () => {
-      const queued = await runs.startCountdown('v1', 'SS1', null);
-      await runs.cancelCountdown(queued.id, 'device-1');
+      const queued = await slots.startCountdown('v1', 'SS1', null);
+      await slots.cancelCountdown(queued.id, 'device-1');
 
       expect(await allRuns()).toHaveLength(0);
       expect(
@@ -485,9 +504,9 @@ describe('start paths', () => {
     });
 
     it('refuses once the car passed the start', async () => {
-      const queued = await runs.startCountdown('v1', 'SS1', null);
+      const queued = await slots.startCountdown('v1', 'SS1', null);
       await pass('START', queued.plannedStartTime!, 100, '111');
-      await expect(runs.cancelCountdown(queued.id, null)).rejects.toThrow(
+      await expect(slots.cancelCountdown(queued.id, null)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -689,7 +708,7 @@ describe('start paths', () => {
         slotIntervalMs: MIN,
         startOrder: ['v1', 'v2', 'gone'],
       });
-      await runs.createTimetableRuns('SS1', [
+      await slots.createTimetableRuns('SS1', [
         { entryId: 'v1', slot: at(0) },
         { entryId: 'v2', slot: at(MIN) },
       ]);
@@ -700,7 +719,7 @@ describe('start paths', () => {
     const changes = () => dataSource.getRepository(ChangeRecord).find();
 
     it('creates one slot run per car, and none twice', async () => {
-      await runs.createTimetableRuns('SS1', [{ entryId: 'v1', slot: at(0) }]);
+      await slots.createTimetableRuns('SS1', [{ entryId: 'v1', slot: at(0) }]);
       const all = await allRuns();
       expect(all).toHaveLength(2);
       expect((await runOf('v2')).startTime).toEqual(at(MIN));
@@ -721,7 +740,7 @@ describe('start paths', () => {
     });
 
     it('gives New slot after the last slot, past a withdrawn car at the end', async () => {
-      const moved = await runs.newSlot('v1', 'SS1', 'device-1');
+      const moved = await slots.newSlot('v1', 'SS1', 'device-1');
       // Last posted slot is the withdrawn car's at 2 min: never into its gap.
       expect(moved.plannedStartTime).toEqual(at(3 * MIN));
       expect(moved.startTime).toEqual(at(3 * MIN));
@@ -732,20 +751,20 @@ describe('start paths', () => {
         entryId: 'v1',
         deviceId: 'device-1',
       });
-      expect((await runs.newSlot('v2', 'SS1', null)).plannedStartTime).toEqual(
+      expect((await slots.newSlot('v2', 'SS1', null)).plannedStartTime).toEqual(
         at(4 * MIN),
       );
     });
 
     it('reports New slot moves and the Delays since the list was posted', async () => {
       const posted = new Date();
-      await runs.delaySlots('SS1', MIN, null);
-      await runs.newSlot('v2', 'SS1', null);
-      await runs.delaySlots('SS1', 2 * MIN, null);
-      const changed = await runs.slotChangesSince('SS1', posted);
+      await slots.delaySlots('SS1', MIN, null);
+      await slots.newSlot('v2', 'SS1', null);
+      await slots.delaySlots('SS1', 2 * MIN, null);
+      const changed = await slots.slotChangesSince('SS1', posted);
       expect([...changed.movedEntryIds]).toEqual(['v2']);
       expect(changed.delayMs).toBe(3 * MIN);
-      const later = await runs.slotChangesSince(
+      const later = await slots.slotChangesSince(
         'SS1',
         new Date(Date.now() + 1_000),
       );
@@ -754,28 +773,28 @@ describe('start paths', () => {
 
     it('refuses New slot once the car has left on its slot', async () => {
       await pass('START', first, 300, '111');
-      await expect(runs.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
+      await expect(slots.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
         response: { code: 'slotAlreadyLeft' },
       });
     });
 
     it('gives a voided car a new slot run, a finished one none', async () => {
       await pass('FINISH', first, 90_000, '111');
-      await expect(runs.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
+      await expect(slots.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
         response: { code: 'entryAlreadyStarting' },
       });
-      await runs.voidRun((await runOf('v1')).id, null);
-      const rerun = await runs.newSlot('v1', 'SS1', null);
+      await corrections.voidRun((await runOf('v1')).id, null);
+      const rerun = await slots.newSlot('v1', 'SS1', null);
       expect(rerun.attempt).toBe(2);
       expect(rerun.plannedStartTime).toEqual(at(3 * MIN));
     });
 
     it('offers New slot and Delay only on a timetable stage', async () => {
       stage.startMode = StartMode.SLOT_MANUAL;
-      await expect(runs.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
+      await expect(slots.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
         response: { code: 'notTimetableStart' },
       });
-      await expect(runs.delaySlots('SS1', MIN, null)).rejects.toMatchObject({
+      await expect(slots.delaySlots('SS1', MIN, null)).rejects.toMatchObject({
         response: { code: 'notTimetableStart' },
       });
     });
@@ -787,7 +806,7 @@ describe('start paths', () => {
         startTime: at(-11 * MIN),
         plannedStartTime: at(-11 * MIN),
       });
-      await runs.delaySlots('SS1', 5 * MIN, 'device-1');
+      await slots.delaySlots('SS1', 5 * MIN, 'device-1');
 
       expect((await runOf('v1')).plannedStartTime).toEqual(at(-11 * MIN));
       expect((await runOf('v2')).plannedStartTime).toEqual(at(6 * MIN));
@@ -804,38 +823,41 @@ describe('start paths', () => {
 
     it('leaves a car that already left out of a Delay', async () => {
       await pass('START', first, -3_000, '111');
-      await runs.delaySlots('SS1', MIN, null);
+      await slots.delaySlots('SS1', MIN, null);
       expect((await runOf('v1')).plannedStartTime).toEqual(at(0));
       expect((await runOf('v2')).plannedStartTime).toEqual(at(2 * MIN));
     });
 
     it('moves the first start alone on a Delay before activation', async () => {
       stage.status = StageStatus.NOT_STARTED;
-      await runs.delaySlots('SS1', 2 * MIN, null);
+      await slots.delaySlots('SS1', 2 * MIN, null);
       expect(stage.firstStartTime).toEqual(at(2 * MIN));
       expect((await runOf('v2')).plannedStartTime).toEqual(at(MIN));
     });
 
     it('refuses a Delay on a closed stage', async () => {
       stage.status = StageStatus.CLOSED;
-      await expect(runs.delaySlots('SS1', MIN, null)).rejects.toThrow(
+      await expect(slots.delaySlots('SS1', MIN, null)).rejects.toThrow(
         ConflictException,
       );
     });
 
     it('slots a crew registered after activation after the last', async () => {
-      await runs.slotForLateEntry({ id: 'v3', status: EntryStatus.REGISTERED });
+      await slots.slotForLateEntry({
+        id: 'v3',
+        status: EntryStatus.REGISTERED,
+      });
       expect((await runOf('v3')).plannedStartTime).toEqual(at(3 * MIN));
     });
 
     it('gives no slot to a crew registered as withdrawn', async () => {
-      await runs.slotForLateEntry({ id: 'v3', status: EntryStatus.WITHDRAWN });
+      await slots.slotForLateEntry({ id: 'v3', status: EntryStatus.WITHDRAWN });
       expect(await runOf('v3')).toBeUndefined();
     });
 
     it('tells every screen when New slot or Delay changes a slot time', async () => {
-      await runs.newSlot('v1', 'SS1', null);
-      await runs.delaySlots('SS1', MIN, null);
+      await slots.newSlot('v1', 'SS1', null);
+      await slots.delaySlots('SS1', MIN, null);
       expect(stageChanged).toHaveBeenCalledTimes(2);
       expect(stageChanged).toHaveBeenCalledWith('SS1');
     });
@@ -852,7 +874,7 @@ describe('start paths', () => {
       jest
         .spyOn(runs as unknown as { findActive: () => unknown }, 'findActive')
         .mockResolvedValueOnce(stale);
-      await expect(runs.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
+      await expect(slots.newSlot('v1', 'SS1', null)).rejects.toMatchObject({
         response: { code: 'slotAlreadyLeft' },
       });
       const run = await runOf('v1');
@@ -866,7 +888,7 @@ describe('start paths', () => {
       jest
         .spyOn(dataSource.getRepository(StageRun), 'find')
         .mockResolvedValueOnce([stale, await runOf('v2')]);
-      await runs.delaySlots('SS1', MIN, null);
+      await slots.delaySlots('SS1', MIN, null);
       const v1 = await runOf('v1');
       expect(v1.plannedStartTime).toEqual(at(0));
       expect(v1.startPassingAt).toEqual(at(-500));
