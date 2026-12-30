@@ -405,6 +405,8 @@ const load = useLoad(async () => {
       type="password"
       :label="$t('access.newPassword')"
       :rules="[minLength]"
+      :hint="session?.passwordSet ? $t('access.passwordLogsOut') : undefined"
+      persistent-hint
       autocomplete="new-password"
       autofocus
     />

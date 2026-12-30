@@ -6,7 +6,7 @@ import {
   timingSafeEqual,
   createHash,
 } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { toString as qrToString } from 'qrcode';
 import { apiError } from '../../common/api-error';
@@ -22,32 +22,63 @@ export function organiserFile(): string {
   return join(configDir(), 'organiser.json');
 }
 
+/** One browser logged in with the password (`PasswordLogins`). */
+export interface PasswordLogin {
+  id: string;
+  /** SHA-256 of the cookie. */
+  tokenHash: string;
+  blocked: boolean;
+  createdAt: string;
+}
+
 interface OrganiserFile {
   /** `salt:hash`, scrypt, both hex. */
   passwordHash?: string;
   /** For the `/login?setup=` link while no password is set. */
   setupToken?: string;
+  logins?: PasswordLogin[];
 }
+
+let unreadable = false;
 
 // Read on every use, not cached: `npm run reset-admin` changes it under a
 // running server.
-function read(): OrganiserFile {
+export function readOrganiser(): OrganiserFile {
   const path = organiserFile();
-  return existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as OrganiserFile)
-    : {};
+  if (!existsSync(path)) return {};
+  try {
+    const file = JSON.parse(readFileSync(path, 'utf8')) as OrganiserFile | null;
+    unreadable = false;
+    return file ?? {};
+  } catch (err) {
+    // As without a password, so the server still starts and its own browser
+    // can set a new one. Said once: every request reads the file.
+    if (!unreadable) {
+      console.error(
+        `Unreadable ${path}, set the password again: ${String(err)}`,
+      );
+    }
+    unreadable = true;
+    return {};
+  }
 }
 
-function write(file: OrganiserFile): void {
-  writeFileSync(organiserFile(), `${JSON.stringify(file, null, 2)}\n`);
+/** In one step, so a power cut leaves the old file or the new one. */
+export function writeOrganiser(file: OrganiserFile): void {
+  const path = organiserFile();
+  writeFileSync(`${path}.new`, `${JSON.stringify(file, null, 2)}\n`, {
+    flush: true,
+    mode: 0o600,
+  });
+  renameSync(`${path}.new`, path);
 }
 
 export function passwordSet(): boolean {
-  return !!read().passwordHash;
+  return !!readOrganiser().passwordHash;
 }
 
 export function verifyPassword(password: string): boolean {
-  const [salt, hash] = (read().passwordHash ?? '').split(':');
+  const [salt, hash] = (readOrganiser().passwordHash ?? '').split(':');
   if (!salt || !hash) return false;
   return timingSafeEqual(
     Buffer.from(hash, 'hex'),
@@ -55,16 +86,20 @@ export function verifyPassword(password: string): boolean {
   );
 }
 
-/** Also ends the setup link: it was only for setting the first password. */
-export function setPassword(password: string): void {
+/**
+ * Also ends the setup link: it was only for setting the first password. And
+ * every password login but `keepLogin`, the one that changed it.
+ */
+export function setPassword(password: string, keepLogin?: string): void {
   const salt = randomBytes(16).toString('hex');
-  write({
+  writeOrganiser({
     passwordHash: `${salt}:${scryptSync(password, salt, 32).toString('hex')}`,
+    logins: readOrganiser().logins?.filter((l) => l.id === keepLogin),
   });
 }
 
 export function setupTokenMatches(token: string): boolean {
-  const { setupToken, passwordHash } = read();
+  const { setupToken, passwordHash } = readOrganiser();
   if (!setupToken || passwordHash) return false;
   const digest = (s: string) => createHash('sha256').update(s).digest();
   return timingSafeEqual(digest(token), digest(setupToken));
@@ -81,15 +116,15 @@ export function setFirstPassword(token: string, password: string): void {
 }
 
 /**
- * Forgets the password and makes a new setup link: first start, or
- * `npm run reset-admin`. Keeps an existing link while no password is set, so
+ * Forgets the password with its logins and makes a new setup link: first
+ * start, or `npm run reset-admin`. Keeps an existing link while no password is set, so
  * a restart doesn't void a QR code someone is about to scan.
  */
 export function ensureSetupToken(reset = false): string {
-  const file = read();
+  const file = readOrganiser();
   if (!reset && file.setupToken && !file.passwordHash) return file.setupToken;
   const setupToken = randomBytes(16).toString('base64url');
-  write({ setupToken });
+  writeOrganiser({ setupToken });
   return setupToken;
 }
 

@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   ensureSetupToken,
+  organiserFile,
   passwordSet,
   setPassword,
   setupTokenMatches,
@@ -46,5 +47,16 @@ describe('organiser password', () => {
     const token = ensureSetupToken(true);
     expect(passwordSet()).toBe(false);
     expect(setupTokenMatches(token)).toBe(true);
+  });
+
+  it('starts over from a damaged file instead of failing', () => {
+    const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+    writeFileSync(organiserFile(), '{ "passwordHash": "ab');
+    expect(passwordSet()).toBe(false);
+    expect(verifyPassword('anything')).toBe(false);
+    expect(log).toHaveBeenCalledTimes(1);
+    setPassword('correct horse');
+    expect(verifyPassword('correct horse')).toBe(true);
+    log.mockRestore();
   });
 });

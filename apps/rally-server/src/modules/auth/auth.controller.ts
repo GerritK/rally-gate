@@ -11,7 +11,14 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { CurrentPrincipal, DEVICE_COOKIE, Private, Public } from './auth.guard';
+import {
+  cookieValue,
+  CurrentPrincipal,
+  DEVICE_COOKIE,
+  Private,
+  Public,
+  setDeviceCookie,
+} from './auth.guard';
 import { AuthService, type Principal } from './auth.service';
 import {
   CreateInvitationDto,
@@ -22,23 +29,14 @@ import {
   SetupDto,
 } from './dto';
 import { serverUrls, setFirstPassword, setPassword } from './organiser';
-
-/**
- * No expiry: a marshal logged out mid-stage is worse than the remaining
- * risk. Strict, because `EventSource` can't send a header, so a cookie it is.
- */
-function setDeviceCookie(res: Response, token: string): void {
-  res.cookie(DEVICE_COOKIE, token, {
-    httpOnly: true,
-    sameSite: 'strict',
-    path: '/',
-    maxAge: 10 * 365 * 24 * 3600 * 1000,
-  });
-}
+import { PasswordLogins } from './password-logins';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly logins: PasswordLogins,
+  ) {}
 
   @Public()
   @Get('session')
@@ -52,10 +50,14 @@ export class AuthController {
   async redeem(
     @Body() body: RedeemDto,
     @CurrentPrincipal() current: Principal | null,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
     const { token, principal } = await this.auth.redeem(body.code, current);
-    if (token) setDeviceCookie(res, token);
+    if (token) {
+      this.logins.end(cookieValue(req, DEVICE_COOKIE));
+      setDeviceCookie(res, token);
+    }
     return this.auth.session(principal);
   }
 
@@ -67,19 +69,22 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { token, principal } = await this.auth.login(
+    const token = this.logins.login(
       body.password,
       req.socket.remoteAddress ?? '',
     );
+    this.logins.end(cookieValue(req, DEVICE_COOKIE));
     setDeviceCookie(res, token);
-    return this.auth.session(principal);
+    return this.auth.session(await this.auth.principalForToken(token));
   }
 
-  /** The device stays listed; this browser just forgets it. */
+  /** Ends a password login. An invitation's device stays listed; this browser
+   *  just forgets it. */
   @Public()
   @Post('logout')
   @HttpCode(204)
-  logout(@Res({ passthrough: true }) res: Response) {
+  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    this.logins.end(cookieValue(req, DEVICE_COOKIE));
     res.clearCookie(DEVICE_COOKIE, { path: '/' });
   }
 
@@ -91,11 +96,15 @@ export class AuthController {
     setFirstPassword(body.token, body.password);
   }
 
-  /** Organiser only, e.g. on the standalone laptop after forgetting it. */
+  /** Organiser only, e.g. on the standalone laptop after forgetting it. Logs
+   *  out every other password login. */
   @Put('password')
   @HttpCode(204)
-  password(@Body() body: SetPasswordDto) {
-    setPassword(body.password);
+  password(
+    @Body() body: SetPasswordDto,
+    @CurrentPrincipal() principal: Principal,
+  ) {
+    setPassword(body.password, principal.device?.id);
   }
 
   /** What an invitation's QR code links to: the LAN address, never localhost. */

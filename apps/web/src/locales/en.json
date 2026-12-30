@@ -831,6 +831,7 @@
     "setPassword": "Set password",
     "changePassword": "Change password",
     "newPassword": "New password",
+    "passwordLogsOut": "Any other device logged in with the old password is logged out.",
     "passwordMin": "At least 8 characters",
     "passwordSaved": "Password saved",
     "organiserOnly": "Only the organiser can manage access.",

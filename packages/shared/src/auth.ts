@@ -18,7 +18,8 @@ export interface AuthSession {
   deviceId: string | null;
   /** The invitation's label, null for the organiser. */
   label: string | null;
-  /** Counts the invitation's devices, for "Anna – Start SS2 · device 2". */
+  /** Counts the invitation's devices, for "Anna – Start SS2 · device 2". Null
+   *  in the lobby: the numbers are the event's. */
   deviceNumber: number | null;
   /** Stage marshals only; empty otherwise. */
   stageIds: string[];

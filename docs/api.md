@@ -36,12 +36,12 @@ the public page reads: `/auth/session`, `/version`, `/time`, GET
 |---|---|---|
 | `/auth/session` | GET | `AuthSession`: role (null when not logged in), device, label, marshal stages, `passwordSet` |
 | `/auth/redeem` | POST `{ code }` | an invitation's code (case, spaces and dashes ignored) sets the device cookie; 401 `invitationInvalid` if unknown or blocked. The same browser again keeps its device |
-| `/auth/login` | POST `{ password }` | organiser password, makes a device too; 401 `passwordWrong`, 429 `tooManyAttempts` (`params.seconds`) after 5 wrong per address and minute |
-| `/auth/logout` | POST | clears the cookie; the device stays listed |
+| `/auth/login` | POST `{ password }` | organiser password, sets the device cookie; the login is this server's, valid in every event and the lobby; 401 `passwordWrong`, 429 `tooManyAttempts` (`params.seconds`) after 5 wrong per address and minute |
+| `/auth/logout` | POST | clears the cookie. Ends a password login; an invitation's device stays listed |
 | `/auth/setup` | POST `{ token, password }` | the first password, with the token from the setup link the server logs; 401 `setupLinkInvalid` |
-| `/auth/password` | PUT `{ password }` | the organiser sets a new one, at least 8 characters |
+| `/auth/password` | PUT `{ password }` | the organiser sets a new one, at least 8 characters. Ends every other password login |
 | `/auth/invitations` | GET, POST, `/:id` PATCH | `{ label, role, stageIds? }`, the server makes the `code`. PATCH `{ blocked }`; never deleted. Organiser only, GET too |
-| `/auth/devices` | GET, `/:id` PATCH | redeemed devices and password logins (`invitationId` null), PATCH `{ blocked }`. Organiser only, GET too |
+| `/auth/devices` | GET, `/:id` PATCH | the event's redeemed devices and the server's password logins (`invitationId` null), PATCH `{ blocked }`. Organiser only, GET too |
 | `/version` | GET | `{ version }`, the server's build — see "Gate discovery & heartbeat" in `architecture.md` |
 | `/time` | GET | `{ now }`, the server clock; the dashboard shows it instead of the device's, since gates sync to the server |
 | `/gates` | GET, `/:id` GET/PUT/DELETE | hardware identity only (PUT sets the name). Created by a paired gate's first heartbeat (`auth.md` "Gates") or by hand |

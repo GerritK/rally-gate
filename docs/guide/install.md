@@ -75,7 +75,10 @@ Every device on the rally Wi-Fi opens
   it logs in. Marshals log in by scanning a printed QR code; see
   [Running an event](running-an-event.md#4-staff-access).
 - To be organiser on a second device, set an **organiser password** on the
-  laptop under *Setup → Access* and log in with it.
+  laptop under *Setup → Access* and log in with it. That device stays logged in,
+  in every event and after a restart, until you tap **Log out** there, block it
+  under *Setup → Access* or change the password. Scanning an invitation on it
+  replaces the login.
 
 Some older Android phones can't open names ending in `.local`. *Setup →
 Access* shows the laptop's address as numbers (like `192.168.1.20`) to use
@@ -100,13 +103,15 @@ From then on the Pi works like the laptop, with these differences:
 - **It starts with the power**, and goes straight back into the event that was
   open, also after a power cut. The start screen appears when you close the event,
   while there is none, or when the event can't be opened.
-- **Closing an event logs you out.** Log in with the organiser password for the
-  start screen, and once more after opening an event.
+- **You stay logged in** when you close an event and open another one. Only a
+  co-organiser who came in with an invitation is logged out, since invitations
+  belong to their event.
 - **The copies after every stage** are on the Pi's SD card, in
   `/var/lib/rally-gate-server/events/Backups`, which needs SSH to reach. Download
   the event in the browser as well.
 - **Forgotten organiser password:** log in over SSH and run
-  `rally-gate-reset-admin`. It shows a new QR code. No internet needed.
+  `rally-gate-reset-admin`. It shows a new QR code and logs out every device that
+  used the old password. No internet needed.
 
 If this Pi ran an older Rally Gate with Docker, the installer stops that one for
 good and says so. Its data stays on the Pi, but its event can't be opened in the

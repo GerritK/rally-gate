@@ -15,8 +15,8 @@ import { AuthService } from '../auth/auth.service';
 import type { Device } from '../auth/device.entity';
 import type { Invitation } from '../auth/invitation.entity';
 import { ensureSetupToken, setPassword } from '../auth/organiser';
+import { PasswordLogins } from '../auth/password-logins';
 import { LobbyAuthController } from './lobby-auth.controller';
-import { LobbyLogins } from './lobby.guard';
 
 /** A standalone server without a screen (`NO_SCREEN=1`) and a laptop. */
 describe('NO_SCREEN', () => {
@@ -79,9 +79,13 @@ describe('NO_SCREEN', () => {
   });
 
   describe('setup link', () => {
-    const lobby = () => new LobbyAuthController(new LobbyLogins());
+    const lobby = () => new LobbyAuthController(new PasswordLogins());
     const event = () =>
-      new AuthService({} as Repository<Invitation>, {} as Repository<Device>);
+      new AuthService(
+        {} as Repository<Invitation>,
+        {} as Repository<Device>,
+        new PasswordLogins(),
+      );
 
     async function printed(server: LobbyAuthController | AuthService) {
       const log = jest.spyOn(console, 'log').mockImplementation(() => {});

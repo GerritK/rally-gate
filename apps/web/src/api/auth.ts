@@ -89,7 +89,8 @@ export const joinUrl = (base: string, code: string) => `${base}/join/${code}`;
 /** "Anna – Start SS2 · Device 2", how the correction history will name it. */
 export function sessionName(s: AuthSession | null): string {
   if (!s?.role) return '';
-  if (s.deviceNumber === null) return t('login.thisComputer');
+  if (!s.deviceId) return t('login.thisComputer');
   const who = s.label ?? t(`access.roles.${s.role}`);
+  if (s.deviceNumber === null) return who;
   return `${who} · ${t('access.device', { n: s.deviceNumber })}`;
 }

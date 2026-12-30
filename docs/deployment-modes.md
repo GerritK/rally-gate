@@ -229,8 +229,8 @@ both are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby
   a screen: it goes straight back into its event, and gets the lobby only while
   the folder is empty or once the event is closed. Picking an event is the usual
   switch (below). Only
-  the organiser gets it (this computer's browser, or the organiser password
-  from `organiser.json`, a login that lasts as long as the lobby); every other
+  the organiser gets it (this computer's browser, or a login with the organiser
+  password, the same one as in an event, `auth.md` "The organiser"); every other
   browser waits on "no event open yet" and opens the event once there is one.
   A gate's detections buffered meanwhile land in the event picked. No lobby
   with `DB_PATH` or without `EVENTS_DIR`.
@@ -294,9 +294,9 @@ both are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby
   (with its side files); the open event is never replaced (409
   `eventIsOpen`).
 - **What travels with a file**: the event (stages, entries, times, gates, gate
-  assignments, device logins and invitations), but not what is kept per
+  assignments, invitations and their device logins), but not what is kept per
   computer — a gate's approval and key (`gate-keys.json`), the organiser
-  password (`organiser.json`) and the known hardware (`hardware.json`), so
+  password and its logins (`organiser.json`) and the known hardware (`hardware.json`), so
   gates are paired again on the other computer.
 - **Switching boots a new app in the same process.** The DataSource is injected
   into every repository at boot and can't be swapped underneath them, so
