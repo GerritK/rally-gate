@@ -33,10 +33,9 @@ import { GateAssignmentsService } from '../gates/gate-assignments.service';
 import { Gate } from '../gates/gate.entity';
 import { GatesService } from '../gates/gates.service';
 import { EntriesService } from '../entries/entries.service';
-import {
-  StageRunsService,
-  type StageRunWithStatus,
-} from '../stage-runs/stage-runs.service';
+import type { StageRunWithStatus } from '../stage-runs/stage-run-rules';
+import { StageRunsService } from '../stage-runs/stage-runs.service';
+import { StartSlotsService } from '../stage-runs/start-slots.service';
 import type { Stage } from '../stages/stage.entity';
 import { StagesService } from '../stages/stages.service';
 import { DetectionEventRecord } from './detection-event.entity';
@@ -140,6 +139,7 @@ export class DetectionsService implements OnModuleInit, OnModuleDestroy {
     private readonly gateAssignmentsService: GateAssignmentsService,
     private readonly entriesService: EntriesService,
     private readonly stageRunsService: StageRunsService,
+    private readonly startSlotsService: StartSlotsService,
     private readonly stagesService: StagesService,
     private readonly emitter: EventEmitter2,
   ) {}
@@ -728,7 +728,7 @@ export class DetectionsService implements OnModuleInit, OnModuleDestroy {
       if (stage.startMode !== StartMode.SLOT_MANUAL) return true;
       if (assigned) {
         // A marshal hears that the car is already starting: 409.
-        await this.stageRunsService.startCountdown(
+        await this.startSlotsService.startCountdown(
           entryId,
           stageId,
           assigned.by,
@@ -741,7 +741,10 @@ export class DetectionsService implements OnModuleInit, OnModuleDestroy {
         );
         return false;
       }
-      return !!(await this.stageRunsService.triggerCountdown(entryId, stageId));
+      return !!(await this.startSlotsService.triggerCountdown(
+        entryId,
+        stageId,
+      ));
     }
     if (assignment.role === GateRole.STAGE_START) {
       const run = await this.stageRunsService.startRun(entryId, stageId, at);
@@ -804,13 +807,13 @@ export class DetectionsService implements OnModuleInit, OnModuleDestroy {
   ): Promise<boolean | undefined> {
     let run: StageRunWithStatus | null;
     if (assignment.role === GateRole.STAGE_START) {
-      run = await this.stageRunsService.recordStartPassing(
+      run = await this.startSlotsService.recordStartPassing(
         entryId,
         stage.id,
         at,
       );
     } else if (assignment.role === GateRole.STAGE_START_FINISH) {
-      run = await this.stageRunsService.slotStartOrFinish(
+      run = await this.startSlotsService.slotStartOrFinish(
         entryId,
         stage.id,
         at,
@@ -835,7 +838,7 @@ export class DetectionsService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
     if (assignment.role === GateRole.STAGE_START) {
-      return this.stageRunsService.findSlotNear(
+      return this.startSlotsService.findSlotNear(
         stage.id,
         at,
         SLOT_PASSING_AFTER_MS,
@@ -843,7 +846,7 @@ export class DetectionsService implements OnModuleInit, OnModuleDestroy {
     }
     if (assignment.role === GateRole.STAGE_START_FINISH) {
       // Later than slot + minDurationMs it is some car's finish.
-      return this.stageRunsService.findSlotNear(
+      return this.startSlotsService.findSlotNear(
         stage.id,
         at,
         Math.min(

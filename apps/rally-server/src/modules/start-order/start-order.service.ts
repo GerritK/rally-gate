@@ -23,10 +23,11 @@ import {
   countsInOverall,
   StagesService,
 } from '../stages/stages.service';
+import { StageRunsService } from '../stage-runs/stage-runs.service';
 import {
   slotIntervalMs,
-  StageRunsService,
-} from '../stage-runs/stage-runs.service';
+  StartSlotsService,
+} from '../stage-runs/start-slots.service';
 import { Entry } from '../entries/entry.entity';
 import {
   compareClassNames,
@@ -51,6 +52,7 @@ export class StartOrderService {
     private readonly classificationService: ClassificationService,
     private readonly settingsService: SettingsService,
     private readonly stageRunsService: StageRunsService,
+    private readonly startSlotsService: StartSlotsService,
   ) {}
 
   async getStartOrder(stageId: string): Promise<StartOrder> {
@@ -65,7 +67,7 @@ export class StartOrderService {
     const slots = await this.slotTimes(stage, ordered);
     const changed =
       slots && stage.startOrderFrozenAt
-        ? await this.stageRunsService.slotChangesSince(
+        ? await this.startSlotsService.slotChangesSince(
             stageId,
             stage.startOrderFrozenAt,
           )
@@ -176,7 +178,7 @@ export class StartOrderService {
       const ordered = withLateEntries(frozen.startOrder ?? [], entries);
       const slots =
         (await this.slotTimes(frozen, ordered)) ?? new Map<string, Date>();
-      await this.stageRunsService.createTimetableRuns(
+      await this.startSlotsService.createTimetableRuns(
         stage.id,
         ordered
           .filter((entry) => !isOutOfEvent(entry.status))

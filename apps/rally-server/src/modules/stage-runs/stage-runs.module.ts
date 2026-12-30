@@ -9,7 +9,9 @@ import {
   StageRunsController,
   TimetableController,
 } from './stage-runs.controller';
+import { RunCorrectionsService } from './run-corrections.service';
 import { StageRunsService } from './stage-runs.service';
+import { StartSlotsService } from './start-slots.service';
 import { StageSplit } from './stage-split.entity';
 
 @Module({
@@ -20,7 +22,7 @@ import { StageSplit } from './stage-split.entity';
     SettingsModule,
   ],
   controllers: [StageRunsController, TimetableController],
-  providers: [StageRunsService],
-  exports: [StageRunsService],
+  providers: [StageRunsService, StartSlotsService, RunCorrectionsService],
+  exports: [StageRunsService, StartSlotsService],
 })
 export class StageRunsModule {}

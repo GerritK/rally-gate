@@ -17,7 +17,9 @@ import { Stage } from '../stages/stage.entity';
 import { StagesService } from '../stages/stages.service';
 import { DidNotStart } from './did-not-start.entity';
 import { StageRun } from './stage-run.entity';
+import { RunCorrectionsService } from './run-corrections.service';
 import { StageRunsService } from './stage-runs.service';
+import { StartSlotsService } from './start-slots.service';
 import { StageSplit } from './stage-split.entity';
 
 /**
@@ -28,6 +30,8 @@ describe('DNF and DNS', () => {
   let dataSource: DataSource;
   let stages: StagesService;
   let runs: StageRunsService;
+  let slots: StartSlotsService;
+  let corrections: RunCorrectionsService;
   let classification: ClassificationService;
   let emitter: { emit: jest.Mock; emitAsync: jest.Mock };
 
@@ -64,10 +68,24 @@ describe('DNF and DNS', () => {
       dataSource.getRepository(StageSplit),
       stages,
       emitter as never,
+      dataSource.getRepository(DidNotStart),
+    );
+    slots = new StartSlotsService(
+      dataSource.getRepository(StageRun),
+      runs,
+      stages,
+      emitter as never,
       {
         getNumber: (_key: string, fallback: number) =>
           Promise.resolve(fallback),
       } as never,
+    );
+    corrections = new RunCorrectionsService(
+      dataSource.getRepository(StageRun),
+      dataSource.getRepository(StageSplit),
+      runs,
+      stages,
+      emitter as never,
       dataSource.getRepository(DidNotStart),
     );
     classification = new ClassificationService(
@@ -143,7 +161,7 @@ describe('DNF and DNS', () => {
   describe('DNF', () => {
     it('takes the car off stage at once, into the non-finishers', async () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
-      const dnf = await runs.markDnf(run.id, 'd1');
+      const dnf = await corrections.markDnf(run.id, 'd1');
       expect(dnf.status).toBe(StageRunStatus.DNF);
       expect(await outcomes()).toEqual([['v1', 'DNF']]);
       expect(await changes(ChangeAction.DNF_MARKED)).toHaveLength(1);
@@ -155,8 +173,8 @@ describe('DNF and DNS', () => {
 
     it('is undone while the stage runs, and the car is on stage again', async () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
-      await runs.markDnf(run.id, null);
-      const back = await runs.undoDnf(run.id, null);
+      await corrections.markDnf(run.id, null);
+      const back = await corrections.undoDnf(run.id, null);
       expect(back.status).toBe(StageRunStatus.STARTED);
       expect(await outcomes()).toEqual([]);
       expect(await changes(ChangeAction.DNF_UNDONE)).toHaveLength(1);
@@ -165,20 +183,22 @@ describe('DNF and DNS', () => {
     it('refuses a finished run, and DNF or its undo once the stage closed', async () => {
       const finished = await runs.startRun('v1', 'SS1', at(0));
       await runs.finishRun('v1', 'SS1', at(60));
-      await expect(runs.markDnf(finished.id, null)).rejects.toMatchObject({
+      await expect(
+        corrections.markDnf(finished.id, null),
+      ).rejects.toMatchObject({
         response: { code: 'runNotDnfable' },
       });
       const open = await runs.startRun('v2', 'SS1', at(10));
-      await runs.markDnf(open.id, null);
+      await corrections.markDnf(open.id, null);
       await stages.close('SS1');
-      await expect(runs.undoDnf(open.id, null)).rejects.toMatchObject({
+      await expect(corrections.undoDnf(open.id, null)).rejects.toMatchObject({
         response: { code: 'stageAlreadyClosed' },
       });
     });
 
     it('stores a finish passing after it as evidence and times nothing', async () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
-      await runs.markDnf(run.id, null);
+      await corrections.markDnf(run.id, null);
       expect(await runs.finishRun('v1', 'SS1', at(60))).toBeNull();
       expect(
         await runs.recordSplit('v1', 'SS1', 'SPLIT', 1, at(30)),
@@ -191,7 +211,7 @@ describe('DNF and DNS', () => {
 
     it('ignores a restart at the start gate on a counted stage', async () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
-      await runs.markDnf(run.id, null);
+      await corrections.markDnf(run.id, null);
       await runs.startRun('v1', 'SS1', at(90));
       expect(await runOf('v1')).toHaveLength(1);
     });
@@ -200,7 +220,7 @@ describe('DNF and DNS', () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
       await runs.recordSplit('v1', 'SS1', 'SPLIT', 1, at(30));
       expect(await runs.findSplitsForStageAtIndex('SS1', 1)).toHaveLength(1);
-      await runs.markDnf(run.id, null);
+      await corrections.markDnf(run.id, null);
       expect(await runs.findSplitsForStageAtIndex('SS1', 1)).toEqual([]);
     });
 
@@ -213,17 +233,25 @@ describe('DNF and DNS', () => {
         );
       expect(await splitTimes()).toEqual([30_000]);
 
-      await runs.correctRun(run.id, { startTime: at(10).toISOString() }, null);
+      await corrections.correctRun(
+        run.id,
+        { startTime: at(10).toISOString() },
+        null,
+      );
       expect(await splitTimes()).toEqual([20_000]);
 
-      await runs.correctRun(run.id, { startTime: at(40).toISOString() }, null);
+      await corrections.correctRun(
+        run.id,
+        { startTime: at(40).toISOString() },
+        null,
+      );
       expect(await splitTimes()).toEqual([]);
     });
 
     it('is cleared by a finish typed in by correction', async () => {
       const run = await runs.startRun('v1', 'SS1', at(0));
-      await runs.markDnf(run.id, null);
-      const corrected = await runs.correctRun(
+      await corrections.markDnf(run.id, null);
+      const corrected = await corrections.correctRun(
         run.id,
         { finishTime: at(75).toISOString() },
         null,
@@ -238,11 +266,11 @@ describe('DNF and DNS', () => {
     it('only ends the open run on a shakedown, so the car can start again', async () => {
       await addStage('SD9', { scoring: StageScoring.NONE });
       const first = await runs.startRun('v1', 'SD9', at(0));
-      await runs.markDnf(first.id, null);
+      await corrections.markDnf(first.id, null);
       const second = await runs.startRun('v1', 'SD9', at(120));
       expect(second).toMatchObject({ run: 2, status: StageRunStatus.STARTED });
       // Undoing the first would make two open runs.
-      await expect(runs.undoDnf(first.id, null)).rejects.toMatchObject({
+      await expect(corrections.undoDnf(first.id, null)).rejects.toMatchObject({
         response: { code: 'otherAttemptCounts' },
       });
     });
@@ -250,14 +278,14 @@ describe('DNF and DNS', () => {
 
   describe('DNS', () => {
     it('lists the car as DNS at once, and is undone while the stage runs', async () => {
-      await runs.markDns('v2', 'SS1', 'd1');
+      await corrections.markDns('v2', 'SS1', 'd1');
       expect(await outcomes()).toEqual([['v2', 'DNS']]);
       expect(emitter.emit).toHaveBeenCalledWith('dns.changed', {
         entryId: 'v2',
         stageId: 'SS1',
         dns: true,
       });
-      await runs.undoDns('v2', 'SS1', 'd1');
+      await corrections.undoDns('v2', 'SS1', 'd1');
       expect(await outcomes()).toEqual([]);
       expect(await changes(ChangeAction.DNS_MARKED)).toHaveLength(1);
       expect(await changes(ChangeAction.DNS_UNDONE)).toHaveLength(1);
@@ -265,15 +293,21 @@ describe('DNF and DNS', () => {
 
     it('refuses a car with a counting run, a shakedown, a stage not running', async () => {
       await runs.startRun('v1', 'SS1', at(0));
-      await expect(runs.markDns('v1', 'SS1', null)).rejects.toMatchObject({
+      await expect(
+        corrections.markDns('v1', 'SS1', null),
+      ).rejects.toMatchObject({
         response: { code: 'attemptAlreadyCounts' },
       });
       await addStage('SD9', { scoring: StageScoring.NONE });
-      await expect(runs.markDns('v2', 'SD9', null)).rejects.toMatchObject({
+      await expect(
+        corrections.markDns('v2', 'SD9', null),
+      ).rejects.toMatchObject({
         response: { code: 'dnsOnShakedown' },
       });
       await addStage('SS2', { status: StageStatus.NOT_STARTED });
-      await expect(runs.markDns('v2', 'SS2', null)).rejects.toMatchObject({
+      await expect(
+        corrections.markDns('v2', 'SS2', null),
+      ).rejects.toMatchObject({
         response: { code: 'stageNotStarted' },
       });
     });
@@ -281,7 +315,7 @@ describe('DNF and DNS', () => {
     it('deletes an untouched slot run as a cancelled countdown, leaving its slot empty', async () => {
       await addStage('SS2', { startMode: StartMode.SLOT_MANUAL });
       const slot = await slotRun('v1', at(0), 'SS2');
-      await runs.markDns('v1', 'SS2', null);
+      await corrections.markDns('v1', 'SS2', null);
       expect(await runOf('v1', 'SS2')).toEqual([]);
       expect(await dnsOf('SS2')).toEqual(['v1']);
       expect(await changes(ChangeAction.COUNTDOWN_CANCELLED)).toHaveLength(1);
@@ -294,7 +328,7 @@ describe('DNF and DNS', () => {
     it('keeps a slot run the car drove: a start passing or a split', async () => {
       await addStage('SS2', { startMode: StartMode.SLOT_MANUAL });
       await slotRun('v1', at(0), 'SS2');
-      await runs.recordStartPassing('v1', 'SS2', at(0));
+      await slots.recordStartPassing('v1', 'SS2', at(0));
       const unpassed = await slotRun('v2', at(30), 'SS2');
       await dataSource.getRepository(StageSplit).save({
         stageRunId: unpassed.id,
@@ -303,14 +337,16 @@ describe('DNF and DNS', () => {
         timestamp: at(60),
       });
       for (const entryId of ['v1', 'v2']) {
-        await expect(runs.markDns(entryId, 'SS2', null)).rejects.toMatchObject({
+        await expect(
+          corrections.markDns(entryId, 'SS2', null),
+        ).rejects.toMatchObject({
           response: { code: 'attemptAlreadyCounts' },
         });
       }
     });
 
     it('is cleared by a start passing at the gate', async () => {
-      await runs.markDns('v1', 'SS1', null);
+      await corrections.markDns('v1', 'SS1', null);
       await runs.startRun('v1', 'SS1', at(0));
       expect(await dnsOf()).toEqual([]);
       expect(emitter.emit).toHaveBeenCalledWith('dns.changed', {
@@ -321,10 +357,10 @@ describe('DNF and DNS', () => {
     });
 
     it('is cleared by Start now and by a run typed in', async () => {
-      await runs.markDns('v1', 'SS1', null);
-      await runs.markDns('v2', 'SS1', null);
-      await runs.createManual({ entryId: 'v1', stageId: 'SS1' }, null);
-      await runs.createManual(
+      await corrections.markDns('v1', 'SS1', null);
+      await corrections.markDns('v2', 'SS1', null);
+      await corrections.createManual({ entryId: 'v1', stageId: 'SS1' }, null);
+      await corrections.createManual(
         {
           entryId: 'v2',
           stageId: 'SS1',
@@ -371,7 +407,7 @@ describe('DNF and DNS', () => {
       const split = await slotRun('v2', at(30));
       await runs.recordSplit('v2', 'SS1', 'SPLIT', 1, at(60));
       await slotRun('v3', at(60));
-      await runs.recordStartPassing('v3', 'SS1', at(60));
+      await slots.recordStartPassing('v3', 'SS1', at(60));
       await stages.close('SS1');
       expect(await runOf('v1')).toEqual([]);
       expect((await runOf('v2'))[0]).toMatchObject({
@@ -396,14 +432,14 @@ describe('DNF and DNS', () => {
         dnf: true,
       });
 
-      await runs.markDns('v2', 'SS1', null);
+      await corrections.markDns('v2', 'SS1', null);
       await stages.close('SS1');
       expect(await dnsOf()).toEqual(['v1', 'v2', 'v3']);
     });
 
     it('leaves a run typed in on a closed stage without a finish DNF', async () => {
       await stages.close('SS1');
-      const run = await runs.createManual(
+      const run = await corrections.createManual(
         { entryId: 'v1', stageId: 'SS1', startTime: at(0).toISOString() },
         null,
       );

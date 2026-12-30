@@ -22,13 +22,17 @@ import {
   StartCountdownDto,
 } from './dto';
 import { DelaySlotsDto, NewSlotDto } from '../stages/dto';
+import { RunCorrectionsService } from './run-corrections.service';
 import { StageRunsService } from './stage-runs.service';
+import { StartSlotsService } from './start-slots.service';
 import { LockedWhen } from '../rally-info/rally-lock';
 
 @Controller('stage-runs')
 export class StageRunsController {
   constructor(
     private readonly stageRunsService: StageRunsService,
+    private readonly startSlotsService: StartSlotsService,
+    private readonly runCorrectionsService: RunCorrectionsService,
     private readonly entriesService: EntriesService,
   ) {}
 
@@ -64,7 +68,7 @@ export class StageRunsController {
   ) {
     assertMay(principal, 'correctRun', body.stageId);
     await this.assertInEvent(body.entryId);
-    await this.stageRunsService.markDns(
+    await this.runCorrectionsService.markDns(
       body.entryId,
       body.stageId,
       deviceOf(principal),
@@ -80,7 +84,7 @@ export class StageRunsController {
     @CurrentPrincipal() principal: Principal,
   ) {
     assertMay(principal, 'correctRun', body.stageId);
-    await this.stageRunsService.undoDns(
+    await this.runCorrectionsService.undoDns(
       body.entryId,
       body.stageId,
       deviceOf(principal),
@@ -98,7 +102,7 @@ export class StageRunsController {
   ) {
     assertMay(principal, 'timeRun', body.stageId);
     await this.assertInEvent(body.entryId);
-    return this.stageRunsService.createManual(body, deviceOf(principal));
+    return this.runCorrectionsService.createManual(body, deviceOf(principal));
   }
 
   private assertInEvent(entryId: string): Promise<void> {
@@ -115,7 +119,7 @@ export class StageRunsController {
   ) {
     assertMay(principal, 'timeRun', body.stageId);
     await this.assertInEvent(body.entryId);
-    return this.stageRunsService.startCountdown(
+    return this.startSlotsService.startCountdown(
       body.entryId,
       body.stageId,
       deviceOf(principal),
@@ -131,7 +135,7 @@ export class StageRunsController {
     @CurrentPrincipal() principal: Principal,
   ) {
     assertMay(principal, 'timeRun', await this.stageRunsService.stageIdOf(id));
-    return this.stageRunsService.cancelCountdown(id, deviceOf(principal));
+    return this.startSlotsService.cancelCountdown(id, deviceOf(principal));
   }
 
   /** No penalty for this jump start; the mark stays. */
@@ -142,7 +146,7 @@ export class StageRunsController {
     @Param('id') id: string,
     @CurrentPrincipal() principal: Principal,
   ) {
-    return this.stageRunsService.dismissJumpStart(id, deviceOf(principal));
+    return this.startSlotsService.dismissJumpStart(id, deviceOf(principal));
   }
 
   @LockedWhen(RallyStatus.CLOSED)
@@ -158,7 +162,7 @@ export class StageRunsController {
       'correctRun',
       await this.stageRunsService.stageIdOf(id),
     );
-    return this.stageRunsService.correctRun(id, body, deviceOf(principal));
+    return this.runCorrectionsService.correctRun(id, body, deviceOf(principal));
   }
 
   /** Hand-timed finish, server-stamped. 409 if finished, voided or closed. */
@@ -170,7 +174,7 @@ export class StageRunsController {
     @CurrentPrincipal() principal: Principal,
   ) {
     assertMay(principal, 'timeRun', await this.stageRunsService.stageIdOf(id));
-    return this.stageRunsService.finishNow(id, deviceOf(principal));
+    return this.runCorrectionsService.finishNow(id, deviceOf(principal));
   }
 
   /**
@@ -182,7 +186,7 @@ export class StageRunsController {
   @Requires('voidRun')
   @Post(':id/void')
   void(@Param('id') id: string, @CurrentPrincipal() principal: Principal) {
-    return this.stageRunsService.voidRun(id, deviceOf(principal));
+    return this.runCorrectionsService.voidRun(id, deviceOf(principal));
   }
 
   /**
@@ -194,7 +198,7 @@ export class StageRunsController {
   @Requires('voidRun')
   @Post(':id/unvoid')
   unvoid(@Param('id') id: string, @CurrentPrincipal() principal: Principal) {
-    return this.stageRunsService.unvoidRun(id, deviceOf(principal));
+    return this.runCorrectionsService.unvoidRun(id, deviceOf(principal));
   }
 
   /** DNF on the stage, at once; 409 on a finished, voided or closed run. */
@@ -210,7 +214,7 @@ export class StageRunsController {
       'correctRun',
       await this.stageRunsService.stageIdOf(id),
     );
-    return this.stageRunsService.markDnf(id, deviceOf(principal));
+    return this.runCorrectionsService.markDnf(id, deviceOf(principal));
   }
 
   /** Undoes a DNF until the stage closes. */
@@ -226,14 +230,14 @@ export class StageRunsController {
       'correctRun',
       await this.stageRunsService.stageIdOf(id),
     );
-    return this.stageRunsService.undoDnf(id, deviceOf(principal));
+    return this.runCorrectionsService.undoDnf(id, deviceOf(principal));
   }
 
   @LockedWhen(RallyStatus.CLOSED)
   @Requires('voidRun')
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentPrincipal() principal: Principal) {
-    return this.stageRunsService.remove(id, deviceOf(principal));
+    return this.runCorrectionsService.remove(id, deviceOf(principal));
   }
 }
 
@@ -262,7 +266,7 @@ async function assertInEvent(
 @Controller('stages/:id/timetable')
 export class TimetableController {
   constructor(
-    private readonly stageRunsService: StageRunsService,
+    private readonly startSlotsService: StartSlotsService,
     private readonly entriesService: EntriesService,
   ) {}
 
@@ -276,7 +280,7 @@ export class TimetableController {
     @CurrentPrincipal() principal: Principal,
   ) {
     assertMay(principal, 'timeRun', stageId);
-    await this.stageRunsService.delaySlots(
+    await this.startSlotsService.delaySlots(
       stageId,
       body.delayMs,
       deviceOf(principal),
@@ -294,7 +298,7 @@ export class TimetableController {
   ) {
     assertMay(principal, 'timeRun', stageId);
     await assertInEvent(this.entriesService, body.entryId);
-    return this.stageRunsService.newSlot(
+    return this.startSlotsService.newSlot(
       body.entryId,
       stageId,
       deviceOf(principal),

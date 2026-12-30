@@ -10,7 +10,7 @@ import {
  * `@IsISO8601` is the boundary half of the timestamp guard — it rejects
  * `"yesterday-ish"` here with a field-named 400 rather than letting
  * `new Date()` turn it into an Invalid Date. The service still re-checks
- * (`parseTime`/`assertValidRunDuration` in `stage-runs.service.ts`), because
+ * (`parseTime`/`assertValidRunDuration` in `stage-run-rules.ts`), because
  * ordering — finish after start — isn't a per-field property and the rule
  * engine reaches those paths without passing through this pipe at all.
  */

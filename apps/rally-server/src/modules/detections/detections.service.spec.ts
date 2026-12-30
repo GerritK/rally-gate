@@ -109,6 +109,7 @@ function makeService(opts: {
     gateAssignmentsService,
     entriesService,
     stageRunsService,
+    {} as never,
     stagesService,
     emitter as never,
   );
