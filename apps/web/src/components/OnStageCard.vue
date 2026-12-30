@@ -2,7 +2,7 @@
 import { StageRunStatus, StageStatus } from '@rally-gate/shared';
 import { formatStageDuration } from '@rally-gate/ui';
 import { can } from '../api/auth';
-import type { DetectionEventRecord } from '../api/events';
+import type { DetectionEventRecord } from '../api/detections';
 import type { StageRun } from '../api/stage-runs';
 import type { Stage } from '../api/stages';
 import { serverNow } from '../api/time';
@@ -29,17 +29,17 @@ defineProps<{
   gateRole: (gateId: string) => string | undefined;
   gateName: (gateId: string) => string;
   /** Picked by hand, else suggested. */
-  entryFor: (event: DetectionEventRecord) => string | undefined;
+  entryFor: (detection: DetectionEventRecord) => string | undefined;
   entryOptionsFor: (
-    event: DetectionEventRecord,
+    detection: DetectionEventRecord,
   ) => { id: string; title: string }[];
   suggestsJumpPenalty: (run: StageRun) => boolean;
 }>();
 const emit = defineEmits<{
   pick: [eventId: string, entryId: string];
-  assign: [event: DetectionEventRecord];
-  dismiss: [event: DetectionEventRecord];
-  dismissAll: [events: DetectionEventRecord[]];
+  assign: [detection: DetectionEventRecord];
+  dismiss: [detection: DetectionEventRecord];
+  dismissAll: [detections: DetectionEventRecord[]];
   finishNow: [run: StageRun];
   markDnf: [run: StageRun];
   jumpPenalty: [run: StageRun];
@@ -63,19 +63,19 @@ const emit = defineEmits<{
              start marshal aims at Start now. -->
     <v-card-text v-if="passings.length > 0" class="pb-0">
       <PassingBlock
-        v-for="[event, ...queued] in [passings]"
-        :key="event.eventId"
-        :passing="event"
+        v-for="[detection, ...queued] in [passings]"
+        :key="detection.eventId"
+        :passing="detection"
         :queued="queued"
-        :role="gateRole(event.gateId)"
-        :gate-name="gateName(event.gateId)"
-        :entry-id="entryFor(event)"
-        :entry-options="entryOptionsFor(event)"
+        :role="gateRole(detection.gateId)"
+        :gate-name="gateName(detection.gateId)"
+        :entry-id="entryFor(detection)"
+        :entry-options="entryOptionsFor(detection)"
         :readonly="!can('assignPassing', stage.id)"
-        @pick="(id) => emit('pick', event.eventId, id)"
-        @assign="emit('assign', event)"
-        @dismiss="emit('dismiss', event)"
-        @dismiss-all="emit('dismissAll', [event, ...queued])"
+        @pick="(id) => emit('pick', detection.eventId, id)"
+        @assign="emit('assign', detection)"
+        @dismiss="emit('dismiss', detection)"
+        @dismiss-all="emit('dismissAll', [detection, ...queued])"
       />
     </v-card-text>
     <v-table v-key-scroll density="comfortable">

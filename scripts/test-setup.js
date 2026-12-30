@@ -111,7 +111,7 @@ async function main() {
   api = `http://127.0.0.1:${env.PORT}/api`;
 
   mkdirSync(join(events, 'Backups'), { recursive: true });
-  const kept = ['Eifel.txt', 'current.json', 'Backups/Eifel.txt'];
+  const kept = ['Eifel.txt', 'open-event.json', 'Backups/Eifel.txt'];
   for (const file of kept) writeFileSync(join(events, file), 'kept');
   const assertEventsKept = () => {
     for (const file of kept) {

@@ -88,7 +88,7 @@ export class StageRunsController {
   }
 
   /** Start now, or a time entered by hand. 409 for a car out of the event:
-   *  a gate's passing wouldn't time it either (`EventsService.applyRules`). */
+   *  a gate's passing wouldn't time it either (`DetectionsService.applyRules`). */
   @LockedWhen(RallyStatus.CLOSED)
   @Requires('timeRun')
   @Post()

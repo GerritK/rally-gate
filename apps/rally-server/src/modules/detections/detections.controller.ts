@@ -1,18 +1,18 @@
 import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
-import { AssignEntryDto, RecentEventsQueryDto } from './dto';
-import { EventsService } from './events.service';
+import { AssignEntryDto, RecentDetectionsQueryDto } from './dto';
+import { DetectionsService } from './detections.service';
 import { RallyStatus } from '@rally-gate/shared';
 import { CurrentPrincipal, Requires } from '../auth/auth.guard';
 import { assertMay, deviceOf, type Principal } from '../auth/auth.service';
 import { LockedWhen } from '../rally-info/rally-lock';
 
-@Controller('events')
-export class EventsController {
-  constructor(private readonly eventsService: EventsService) {}
+@Controller('detections')
+export class DetectionsController {
+  constructor(private readonly detectionsService: DetectionsService) {}
 
   @Get()
-  findRecent(@Query() query: RecentEventsQueryDto) {
-    return this.eventsService.findRecent(query.gateId);
+  findRecent(@Query() query: RecentDetectionsQueryDto) {
+    return this.detectionsService.findRecent(query.gateId);
   }
 
   /**
@@ -22,26 +22,26 @@ export class EventsController {
    */
   @Get('pending')
   findPending() {
-    return this.eventsService.findPending();
+    return this.detectionsService.findPending();
   }
 
   /** Retry now rather than waiting for the periodic sweep. */
   @Requires('retryPending')
   @Post('pending/retry')
   async retryPending() {
-    return { recovered: await this.eventsService.reprocessPending() };
+    return { recovered: await this.detectionsService.reprocessPending() };
   }
 
   /** Passings a gate saw but couldn't identify, e.g. a light barrier. */
   @Get('awaiting-entry')
   findAwaitingEntry() {
-    return this.eventsService.findAwaitingEntry();
+    return this.detectionsService.findAwaitingEntry();
   }
 
   /** Entry ids waiting at the start of the stage, from its pre-start gates. */
   @Get('at-start')
   findAtStart(@Query('stageId') stageId: string) {
-    return this.eventsService.entriesAtStart(stageId);
+    return this.detectionsService.entriesAtStart(stageId);
   }
 
   @LockedWhen(RallyStatus.CLOSED)
@@ -55,9 +55,9 @@ export class EventsController {
     assertMay(
       principal,
       'assignPassing',
-      await this.eventsService.stageIdOfAwaiting(eventId),
+      await this.detectionsService.stageIdOfAwaiting(eventId),
     );
-    return this.eventsService.assignEntry(
+    return this.detectionsService.assignEntry(
       eventId,
       body.entryId,
       deviceOf(principal),
@@ -73,8 +73,8 @@ export class EventsController {
     assertMay(
       principal,
       'assignPassing',
-      await this.eventsService.stageIdOfAwaiting(eventId),
+      await this.detectionsService.stageIdOfAwaiting(eventId),
     );
-    return this.eventsService.dismissAwaiting(eventId, deviceOf(principal));
+    return this.detectionsService.dismissAwaiting(eventId, deviceOf(principal));
   }
 }

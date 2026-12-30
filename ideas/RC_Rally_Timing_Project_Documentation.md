@@ -575,7 +575,7 @@ rules:
 Rules should be configurable and not hardcoded where possible.
 
 **Status:** not yet built this way. `stage_start`/`stage_finish`/`stage_split`
-rules are currently hardcoded in `EventsService` on the server — fine at the
+rules are currently hardcoded in `DetectionsService` on the server — fine at the
 current scale. A YAML-driven rule engine like the one above is deliberately
 deferred (see `docs/development-roadmap.md`), not abandoned.
 
@@ -774,7 +774,7 @@ The server should expose a REST API and optionally WebSocket streams.
 Initial API areas:
 
 ```text
-/events
+/detections
 /gates
 /gate-nodes
 /vehicles
@@ -798,7 +798,7 @@ WebSocket / SSE streams:
 
 **Status:** this is the full eventual target surface, not what's live today.
 Actual current API (Server-Sent Events, not WebSocket): `/gates`, `/vehicles`,
-`/stages`, `/stage-runs`, `/stage-runs/:id/splits`, `/events`,
+`/stages`, `/stage-runs`, `/stage-runs/:id/splits`, `/detections`,
 `/classification/stages/:stageId`, `/classification/overall`, plus
 `/live/detections`, `/live/stage-runs`, `/live/stage-run-splits`. No
 `/penalties`, `/results`, `/config`, `/gate-nodes`, or `/live/gate-health` yet,
@@ -927,7 +927,7 @@ rally-gate/
     development-roadmap.md
   apps/
     rally-server/               # NestJS
-      src/modules/{gates,gate-nodes,vehicles,transponders,stages,stage-runs,events,penalties,rules-engine,live,config}/
+      src/modules/{gates,gate-nodes,vehicles,transponders,stages,stage-runs,detections,penalties,rules-engine,live,config}/
       packaging/standalone/     # Node SEA/pkg build, tray-icon assets (not built yet)
       Dockerfile                 # headless mode only
     gate-agent/                 # runs on Pi or locally; no Dockerfile (needs raw USB/SDR access)

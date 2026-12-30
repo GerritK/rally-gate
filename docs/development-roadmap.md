@@ -153,7 +153,7 @@ One line each; the linked doc has the detail. History is in git.
 - **Other competition formats** — circuit races (several cars at once, ended
   by lap count or time) and regularity rallies. Not wanted yet; don't build the abstraction ahead of the first
   real second format. Direction when one comes: a `Stage.kind` with
-  per-kind settings (each its own DTO class), and `EventsService.applyRules`'
+  per-kind settings (each its own DTO class), and `DetectionsService.applyRules`'
   role branching moved into one handler per kind that also ranks — still
   hardcoded, not a DSL. Passings become generic (`StageSplit` minus its
   one-per-gate unique, plus a pass number — the required-passings gate above
@@ -227,5 +227,5 @@ One line each; the linked doc has the detail. History is in git.
 - Online/spectator mode: a one-way push from the local rally-server to a
   cloud service, so spectators get live timing while the rally network stays
   closed.
-- Rule engine DSL (hardcoded branching in `EventsService` is fine at this scale),
+- Rule engine DSL (hardcoded branching in `DetectionsService` is fine at this scale),
   RC4 learning registry / transponder management UI.

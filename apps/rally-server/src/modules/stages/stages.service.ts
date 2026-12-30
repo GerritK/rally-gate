@@ -163,7 +163,7 @@ export class StagesService {
 
   /**
    * Closing a stage also deactivates its gates — a closed stage shouldn't
-   * keep recording detections against it (`EventsService` only checks
+   * keep recording detections against it (`DetectionsService` only checks
    * `GateAssignment.active`, not `Stage.status`). It writes DNF and DNS
    * with the status (`writeClose`), so results never derive them.
    */

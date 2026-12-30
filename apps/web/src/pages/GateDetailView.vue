@@ -6,7 +6,10 @@ import { can } from '../api/auth';
 import { gateUpdateVerdict, type GateUpdates } from '@rally-gate/shared';
 import { computed, ref, watch } from 'vue';
 import { formatClockTime, formatRelativeTime } from '@rally-gate/ui';
-import { fetchRecentEvents, type DetectionEventRecord } from '../api/events';
+import {
+  fetchRecentDetections,
+  type DetectionEventRecord,
+} from '../api/detections';
 import {
   fetchGateAssignments,
   type GateAssignment,
@@ -73,10 +76,10 @@ const DETECTION_STATE_DISPLAY = {
   },
 } as const;
 
-function detectionState(event: DetectionEventRecord) {
-  if (event.processed === false) return DETECTION_STATE_DISPLAY.pending;
-  if (event.awaitingEntry) return DETECTION_STATE_DISPLAY.awaiting;
-  if (!event.entryId) return DETECTION_STATE_DISPLAY.unknown;
+function detectionState(detection: DetectionEventRecord) {
+  if (detection.processed === false) return DETECTION_STATE_DISPLAY.pending;
+  if (detection.awaitingEntry) return DETECTION_STATE_DISPLAY.awaiting;
+  if (!detection.entryId) return DETECTION_STATE_DISPLAY.unknown;
   return DETECTION_STATE_DISPLAY.processed;
 }
 
@@ -129,15 +132,15 @@ async function onRename() {
 /** Same cap as the server's list, so the page doesn't grow while open. */
 const DETECTION_LIMIT = 100;
 
-function upsertDetection(event: DetectionEventRecord) {
-  if (event.gateId !== props.gateId) return;
-  upsert(detections.value, event, 'eventId', { first: true });
+function upsertDetection(detection: DetectionEventRecord) {
+  if (detection.gateId !== props.gateId) return;
+  upsert(detections.value, detection, 'eventId', { first: true });
   detections.value.splice(DETECTION_LIMIT);
 }
 
 const refreshDetections = latestOnly(
-  () => fetchRecentEvents(props.gateId),
-  (events) => (detections.value = events),
+  () => fetchRecentDetections(props.gateId),
+  (recent) => (detections.value = recent),
 );
 
 const loadGate = latestOnly(
@@ -348,32 +351,34 @@ useLiveStream(
           </tr>
         </thead>
         <tbody>
-          <tr v-for="event in detections" :key="event.eventId">
+          <tr v-for="detection in detections" :key="detection.eventId">
             <td class="rg-timing rg-time">
-              {{ formatClockTime(event.timestampGate) }}
+              {{ formatClockTime(detection.timestampGate) }}
             </td>
             <td class="rg-timing rg-time">
               {{
-                event.clockCorrectionMs
-                  ? formatClockOffset(event.clockCorrectionMs)
+                detection.clockCorrectionMs
+                  ? formatClockOffset(detection.clockCorrectionMs)
                   : '-'
               }}
             </td>
             <td class="rg-timing rg-time">
-              {{ formatClockTime(event.timestampServer) }}
+              {{ formatClockTime(detection.timestampServer) }}
             </td>
-            <td class="rg-timing">{{ event.transponderId ?? '-' }}</td>
+            <td class="rg-timing">{{ detection.transponderId ?? '-' }}</td>
             <td>
-              {{ event.entryId ? entryName(entries, event.entryId) : '-' }}
+              {{
+                detection.entryId ? entryName(entries, detection.entryId) : '-'
+              }}
             </td>
             <td>
               <v-chip
                 size="small"
-                :color="detectionState(event).color"
-                :prepend-icon="detectionState(event).icon"
-                v-tooltip:top="$t(detectionState(event).hint)"
+                :color="detectionState(detection).color"
+                :prepend-icon="detectionState(detection).icon"
+                v-tooltip:top="$t(detectionState(detection).hint)"
               >
-                {{ $t(detectionState(event).label) }}
+                {{ $t(detectionState(detection).label) }}
               </v-chip>
             </td>
           </tr>

@@ -16,9 +16,9 @@ import { can } from './api/auth';
 import {
   type DetectionEventRecord,
   fetchAtStart,
-  fetchAwaitingEvents,
-  fetchPendingEvents,
-} from './api/events';
+  fetchAwaitingDetections,
+  fetchPendingDetections,
+} from './api/detections';
 import {
   fetchGateAssignments,
   type GateAssignment,
@@ -251,8 +251,8 @@ export function useLiveData(props: { stageId?: string }) {
     const loadLive = () =>
       Promise.all([
         fetchGates().then((g) => (gates.value = g)),
-        fetchPendingEvents().then((p) => (pendingDetections.value = p)),
-        fetchAwaitingEvents().then((a) => (awaitingDetections.value = a)),
+        fetchPendingDetections().then((p) => (pendingDetections.value = p)),
+        fetchAwaitingDetections().then((a) => (awaitingDetections.value = a)),
         fetchSetting(JUMP_START_TOLERANCE_MS_KEY).then(
           (v) =>
             (jumpStartToleranceMs.value =
@@ -270,9 +270,9 @@ export function useLiveData(props: { stageId?: string }) {
     // Once: Retry runs this again.
     closeStream ??= openLiveStream(
       {
-        detection: (event) => {
-          flashGate(event.gateId);
-          if (preStartGateIds.value.has(event.gateId)) return loadAtStart();
+        detection: (detection) => {
+          flashGate(detection.gateId);
+          if (preStartGateIds.value.has(detection.gateId)) return loadAtStart();
         },
         gate: upsertGate,
         'stage-run': (run) => {

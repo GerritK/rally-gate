@@ -47,7 +47,7 @@ finish, so such a passing waits up to 10 minutes (`AWAIT_START_MS`, from
 arrival) for the start, then is ignored like any finish without a start. A
 finish for a car that already finished is ignored at once. The raw detection
 is always saved first, a 30s sweep retries oldest-first with the stored
-correction, and `GET /events/pending` plus a dashboard banner make the backlog
+correction, and `GET /detections/pending` plus a dashboard banner make the backlog
 visible. An unknown gate or unregistered transponder is marked processed —
 retrying changes nothing and would bury real problems.
 
@@ -58,9 +58,9 @@ active assignment is stored with `awaitingEntry: true` and not timed. So is one
 whose transponder is on several entries — it identifies none of them — unless
 only one of those is still in the event (a transponder moved off a withdrawn
 car is often still registered on it); its picker offers just those cars. Live
-Timing lists them; the marshal picks the entry (`POST /events/:id/assign`),
+Timing lists them; the marshal picks the entry (`POST /detections/:id/assign`),
 which runs the rules with the stored clock correction, or dismisses one that was
-no car (`POST /events/:id/dismiss`). At an idle gate such a passing is just
+no car (`POST /detections/:id/dismiss`). At an idle gate such a passing is just
 stored.
 
 The entry is **pre-selected from the start order, never assigned
@@ -79,7 +79,7 @@ only there do suggestions know the start order; passings on another active
 stage show as a link to it.
 
 **Closing a stage that ran discards its unassigned passings** (`stage.closed`
-→ `EventsService`): they can't be assigned to a closed stage any more, and
+→ `DetectionsService`): they can't be assigned to a closed stage any more, and
 once a gate is reused, by a forced activation for instance, they would be
 read as the new stage's passings. The records stay as evidence. Live timing's
 close confirmation counts them, since each may be a car without a time. A
@@ -384,7 +384,7 @@ What each one does (`isOutOfEvent`, `isScrutineered` in `packages/shared`):
 - **Withdrawn or disqualified** gets no place on a start list still
   computed. A frozen list keeps it, since a posted list's positions must not
   shift; Live timing shows it as out. A gate's passing for it is stored as
-  evidence but times nothing (`EventsService.applyRules`), and a manual
+  evidence but times nothing (`DetectionsService.applyRules`), and a manual
   start is a 409. Neither is a DNS.
 - **Disqualified** also leaves every result: stage, split and overall
   rankings drop it before anything is computed, so the notional times the

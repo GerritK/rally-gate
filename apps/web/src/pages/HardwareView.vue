@@ -31,7 +31,10 @@ import {
   type Gate,
 } from '../api/gates';
 import { fetchEntries, type Entry } from '../api/entries';
-import { fetchRecentEvents, type DetectionEventRecord } from '../api/events';
+import {
+  fetchRecentDetections,
+  type DetectionEventRecord,
+} from '../api/detections';
 import { upsert, useLiveStream } from '../api/live';
 import { latestOnly } from '../latest-only';
 import { serverNow } from '../api/time';
@@ -168,7 +171,7 @@ function noteRead(read: DetectionEventRecord) {
 }
 
 const refreshReads = latestOnly(
-  () => Promise.all([fetchRecentEvents(), fetchEntries()]),
+  () => Promise.all([fetchRecentDetections(), fetchEntries()]),
   ([recent, all]) => {
     entries.value = all;
     lastReads.value = new Map();

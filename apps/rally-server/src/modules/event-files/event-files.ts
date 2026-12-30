@@ -16,7 +16,7 @@ import { join } from 'node:path';
 export const RESTART_EXIT_CODE = 75;
 
 const EXTENSION = '.rallygate';
-const POINTER = 'current.json';
+const POINTER = 'open-event.json';
 /** A subfolder, so its files never show up as events. */
 const BACKUPS = 'Backups';
 /** Generous: a rally's file is a few MB. */

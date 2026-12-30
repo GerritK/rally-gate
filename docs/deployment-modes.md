@@ -236,7 +236,7 @@ both are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby
   with `DB_PATH` or without `EVENTS_DIR`.
 - **Close event** is the same switch, into the lobby: refused while a stage is
   active, and gates keep their detections until an event is open again.
-  `current.json` stays, so a power cut on a server without a screen ends in
+  `open-event.json` stays, so a power cut on a server without a screen ends in
   the event, not in the lobby.
 - **The list is read from the files**, each opened read-only: name, date, place
   and status, whatever version wrote it, its schema left alone. A file that
@@ -246,7 +246,7 @@ both are hidden; `EVENTS_DIR=<folder> npm run dev:server` has them and the lobby
   `<date> <name>.rallygate`, fully built (schema and rally details) before
   switching, so a failure leaves the server on the old event. From the lobby
   it holds only the rally details; `synchronize` adds the rest on opening.
-- **`current.json`** in the folder names the open file. A switch
+- **`open-event.json`** in the folder names the open file. A switch
   boots into it, and a start without the lobby (`NO_SCREEN=1`) reopens it.
   A missing or stale pointer falls back to the most recently changed file; an
   empty folder starts the lobby.
