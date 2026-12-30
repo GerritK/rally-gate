@@ -8,7 +8,7 @@ import {
   StageScoring,
   type RunSnapshot,
 } from '@rally-gate/shared';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { FindOptionsWhere, In, IsNull, Not, Repository } from 'typeorm';
 import { apiError } from '../../common/api-error';
 import { isUniqueViolation } from '../../common/db-errors';
 import { recordChange, runSnapshot } from '../changes/record-change';
@@ -346,27 +346,39 @@ export class StageRunsService {
     }
   }
 
+  /** False, with nothing changed, if the run is gone or no longer `onlyIf`. */
   async deleteRecorded(
     run: StageRun,
     by: string | null,
     action: ChangeAction,
-  ): Promise<void> {
-    await this.stageRuns.manager.transaction(async (manager) => {
-      // No foreign keys, so splits don't cascade and have to go first.
-      await manager.delete(StageSplit, { stageRunId: run.id });
-      await manager.delete(StageRun, run.id);
-      await recordChange(manager, by, {
-        action,
-        entryId: run.entryId,
+    onlyIf: FindOptionsWhere<StageRun> = {},
+  ): Promise<boolean> {
+    const deleted = await this.stageRuns.manager.transaction(
+      async (manager) => {
+        const { affected } = await manager.delete(StageRun, {
+          ...onlyIf,
+          id: run.id,
+        });
+        if (!affected) return false;
+        // No foreign keys, so splits don't cascade.
+        await manager.delete(StageSplit, { stageRunId: run.id });
+        await recordChange(manager, by, {
+          action,
+          entryId: run.entryId,
+          stageId: run.stageId,
+          subjectId: run.id,
+          before: runSnapshot(run),
+        });
+        return true;
+      },
+    );
+    if (deleted) {
+      this.emitter.emit('stage-run.deleted', {
+        id: run.id,
         stageId: run.stageId,
-        subjectId: run.id,
-        before: runSnapshot(run),
       });
-    });
-    this.emitter.emit('stage-run.deleted', {
-      id: run.id,
-      stageId: run.stageId,
-    });
+    }
+    return deleted;
   }
 
   /** A hand-made change and its `ChangeRecord`, in one transaction. */

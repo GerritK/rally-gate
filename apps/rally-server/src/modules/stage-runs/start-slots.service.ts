@@ -441,6 +441,7 @@ export class StartSlotsService {
           {
             id: run.id,
             voided: false,
+            dnf: false,
             startPassingAt: IsNull(),
             finishTime: IsNull(),
           },
@@ -520,11 +521,15 @@ export class StartSlotsService {
    */
   async cancelCountdown(id: string, by: string | null): Promise<void> {
     const run = await this.stageRunsService.findOneOrFail(id);
+    // Conditional: a car that left since the read keeps its run.
     if (
       !run.plannedStartTime ||
-      run.startPassingAt ||
-      run.finishTime ||
-      run.voided
+      !(await this.stageRunsService.deleteRecorded(
+        run,
+        by,
+        ChangeAction.COUNTDOWN_CANCELLED,
+        { startPassingAt: IsNull(), finishTime: IsNull(), voided: false },
+      ))
     ) {
       throw new ConflictException(
         apiError(
@@ -533,11 +538,6 @@ export class StartSlotsService {
         ),
       );
     }
-    await this.stageRunsService.deleteRecorded(
-      run,
-      by,
-      ChangeAction.COUNTDOWN_CANCELLED,
-    );
   }
 
   /** The marshal ruled a jump start needs no penalty; the mark stays. */

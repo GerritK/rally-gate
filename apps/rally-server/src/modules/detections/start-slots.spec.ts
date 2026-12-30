@@ -510,6 +510,25 @@ describe('start paths', () => {
         ConflictException,
       );
     });
+
+    it('keeps the run of a car that left during the cancel', async () => {
+      const queued = await slots.startCountdown('v1', 'SS1', null);
+      const [stale] = await allRuns();
+      await pass('START', queued.plannedStartTime!, 100, '111');
+      jest.spyOn(runs, 'findOneOrFail').mockResolvedValueOnce(stale);
+      emitter.emit.mockClear();
+
+      await expect(slots.cancelCountdown(queued.id, null)).rejects.toThrow(
+        ConflictException,
+      );
+      expect((await allRuns())[0].startPassingAt).not.toBeNull();
+      expect(emitter.emit).not.toHaveBeenCalled();
+      expect(
+        await dataSource
+          .getRepository(ChangeRecord)
+          .countBy({ action: ChangeAction.COUNTDOWN_CANCELLED }),
+      ).toBe(0);
+    });
   });
 
   describe('pre-start gate', () => {
@@ -892,6 +911,19 @@ describe('start paths', () => {
       const v1 = await runOf('v1');
       expect(v1.plannedStartTime).toEqual(at(0));
       expect(v1.startPassingAt).toEqual(at(-500));
+      expect((await runOf('v2')).plannedStartTime).toEqual(at(2 * MIN));
+    });
+
+    it('leaves a car that got a DNF during a Delay on its slot', async () => {
+      const stale = await runOf('v1');
+      await corrections.markDnf(stale.id, null);
+      jest
+        .spyOn(dataSource.getRepository(StageRun), 'find')
+        .mockResolvedValueOnce([stale, await runOf('v2')]);
+      await slots.delaySlots('SS1', MIN, null);
+      expect((await runOf('v1')).plannedStartTime).toEqual(
+        stale.plannedStartTime,
+      );
       expect((await runOf('v2')).plannedStartTime).toEqual(at(2 * MIN));
     });
 
