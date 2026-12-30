@@ -585,7 +585,7 @@ describe('opening an event with another version', () => {
         },
       },
     });
-    // Booting straight into the event current.json names.
+    // Booting straight into the event the pointer names.
     await expect(prepareCurrentEvent()).resolves.toMatchObject({
       code: 'eventNeedsNewerVersionOrCopy',
     });

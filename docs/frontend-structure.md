@@ -100,7 +100,7 @@ only (`auth.md` "Who sees what"), who may change what is `auth.md` too.
   is every gate doing" is the Hardware page, and a gate's own page lists its
   assignments read-only, linking to each stage.
 - **Raw detections are on the gate's page**, filtered server-side
-  (`GET /events?gateId=`): the unfiltered list is the last 100 of every gate,
+  (`GET /detections?gateId=`): the unfiltered list is the last 100 of every gate,
   where a quiet gate's passings would scroll out. Live timing has none: a
   marshal there needs runs and unassigned passings, not the feed behind them.
 - **Activation is on Live timing and per stage** — it is an operational

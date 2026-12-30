@@ -9,7 +9,7 @@ import { BrokerModule } from './modules/broker/broker.module';
 import { ClassificationModule } from './modules/classification/classification.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { EventFilesModule } from './modules/event-files/event-files.module';
-import { EventsModule } from './modules/events/events.module';
+import { DetectionsModule } from './modules/detections/detections.module';
 import { GatesModule } from './modules/gates/gates.module';
 import { LiveModule } from './modules/live/live.module';
 import { NtpModule } from './modules/ntp/ntp.module';
@@ -39,7 +39,7 @@ import { EntriesModule } from './modules/entries/entries.module';
     SettingsModule,
     StagesModule,
     StageRunsModule,
-    EventsModule,
+    DetectionsModule,
     LiveModule,
     ClassificationModule,
     StartOrderModule,

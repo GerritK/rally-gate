@@ -100,13 +100,13 @@ Dedicated ports, never framework defaults (3000/5173/1883). **Every number in 57
 Gate hardware (or SimulatedAdapter)
   -> gate-agent (DetectionEvent + periodic heartbeat over MQTT)
   -> Aedes broker embedded in rally-server
-  -> EventsService (stores DetectionEventRecord, looks up gate + entry)
+  -> DetectionsService (stores DetectionEventRecord, looks up gate + entry)
   -> rule engine (active GateAssignment.role -> start/finish/split a StageRun)
   -> EventEmitter2 bus ("detection.created", "stage-run.updated", "stage-run.split", …)
   -> LiveController (one SSE stream /api/live, an event type per kind — never a stream per kind, see docs/api.md) -> dashboard
 ```
 
-**Server-side behaviour is event-driven through `EventEmitter2`**, not method chains: `EventsService` emits, `LiveController` and listeners react. A new cross-cutting reaction is an emitted event with independent listeners, not a service calling three others inline.
+**Server-side behaviour is event-driven through `EventEmitter2`**, not method chains: `DetectionsService` emits, `LiveController` and listeners react. A new cross-cutting reaction is an emitted event with independent listeners, not a service calling three others inline.
 
 **Gates are dumb.** A gate knows only its `GATE_ID` and its own key (to log in, `docs/auth.md`) and publishes to `rally/gates/<gateId>/detections` and `/heartbeat`. All meaning is assigned on the server.
 

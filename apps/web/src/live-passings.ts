@@ -3,13 +3,13 @@ import { type LiveData } from './live-data';
 import type { OnStageCar, Row } from './live-row-display';
 import { DEFAULT_MIN_STAGE_DURATION_MS } from '@rally-gate/shared';
 import {
-  assignEntryToEvent,
+  assignEntryToDetection,
   type DetectionEventRecord,
-  dismissEvent,
-  fetchAwaitingEvents,
-  fetchPendingEvents,
-  retryPendingEvents,
-} from './api/events';
+  dismissDetection,
+  fetchAwaitingDetections,
+  fetchPendingDetections,
+  retryPendingDetections,
+} from './api/detections';
 import { type Gate } from './api/gates';
 import { driverName } from './crew';
 import { withTapLock } from './tap-lock';
@@ -49,8 +49,8 @@ export function usePassings(
     })),
   );
 
-  function entryOptionsFor(event: DetectionEventRecord) {
-    const carriers = carriersOf(entries.value, event);
+  function entryOptionsFor(detection: DetectionEventRecord) {
+    const carriers = carriersOf(entries.value, detection);
     return carriers
       ? entryOptions.value.filter((o) => carriers.has(o.id))
       : entryOptions.value;
@@ -74,10 +74,10 @@ export function usePassings(
     }),
   );
 
-  function entryFor(event: DetectionEventRecord): string | undefined {
+  function entryFor(detection: DetectionEventRecord): string | undefined {
     return (
-      pickedEntryIds.value[event.eventId] ??
-      suggestedEntryIds.value[event.eventId]
+      pickedEntryIds.value[detection.eventId] ??
+      suggestedEntryIds.value[detection.eventId]
     );
   }
 
@@ -94,9 +94,9 @@ export function usePassings(
     );
     const here: DetectionEventRecord[] = [];
     const elsewhere = new Map<string, number>();
-    for (const event of awaitingDetections.value) {
-      const stageId = stageOfGate.get(event.gateId);
-      if (!stageId || stageId === props.stageId) here.push(event);
+    for (const detection of awaitingDetections.value) {
+      const stageId = stageOfGate.get(detection.gateId);
+      if (!stageId || stageId === props.stageId) here.push(detection);
       else elsewhere.set(stageId, (elsewhere.get(stageId) ?? 0) + 1);
     }
     // Oldest first: passings are assigned in time order, and so is the
@@ -123,25 +123,25 @@ export function usePassings(
 
   /** The live stream refreshes the list for every marshal; this is just faster
    *  feedback for the one who clicked. */
-  async function onAssign(event: DetectionEventRecord) {
-    const entryId = entryFor(event);
+  async function onAssign(detection: DetectionEventRecord) {
+    const entryId = entryFor(detection);
     if (!entryId) return;
-    await withTapLock(busyPassingId, event.eventId, async () => {
-      await assignEntryToEvent(event.eventId, entryId);
-      delete pickedEntryIds.value[event.eventId];
-      awaitingDetections.value = await fetchAwaitingEvents();
+    await withTapLock(busyPassingId, detection.eventId, async () => {
+      await assignEntryToDetection(detection.eventId, entryId);
+      delete pickedEntryIds.value[detection.eventId];
+      awaitingDetections.value = await fetchAwaitingDetections();
     });
   }
 
-  async function onDismiss(event: DetectionEventRecord) {
-    await withTapLock(busyPassingId, event.eventId, async () => {
-      await dismissEvent(event.eventId);
-      awaitingDetections.value = await fetchAwaitingEvents();
+  async function onDismiss(detection: DetectionEventRecord) {
+    await withTapLock(busyPassingId, detection.eventId, async () => {
+      await dismissDetection(detection.eventId);
+      awaitingDetections.value = await fetchAwaitingDetections();
     });
   }
 
-  async function onDismissAll(events: DetectionEventRecord[]) {
-    const n = events.length;
+  async function onDismissAll(detections: DetectionEventRecord[]) {
+    const n = detections.length;
     if (
       !(await confirm({
         title: t('live.dismissTitle', { n }, n),
@@ -152,9 +152,10 @@ export function usePassings(
     )
       return;
     try {
-      for (const event of events) await dismissEvent(event.eventId);
+      for (const detection of detections)
+        await dismissDetection(detection.eventId);
     } finally {
-      awaitingDetections.value = await fetchAwaitingEvents();
+      awaitingDetections.value = await fetchAwaitingDetections();
     }
   }
 
@@ -162,8 +163,8 @@ export function usePassings(
     if (retryingPending.value) return;
     retryingPending.value = true;
     try {
-      await retryPendingEvents();
-      pendingDetections.value = await fetchPendingEvents();
+      await retryPendingDetections();
+      pendingDetections.value = await fetchPendingDetections();
     } finally {
       retryingPending.value = false;
     }

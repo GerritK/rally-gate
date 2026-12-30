@@ -129,13 +129,13 @@ function parseDetection(payload: unknown): DetectionEvent | null {
 }
 
 @Injectable()
-export class EventsService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(EventsService.name);
+export class DetectionsService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(DetectionsService.name);
   private reprocessTimer?: NodeJS.Timeout;
 
   constructor(
     @InjectRepository(DetectionEventRecord)
-    private readonly events: Repository<DetectionEventRecord>,
+    private readonly detections: Repository<DetectionEventRecord>,
     private readonly gatesService: GatesService,
     private readonly gateAssignmentsService: GateAssignmentsService,
     private readonly entriesService: EntriesService,
@@ -158,7 +158,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   }
 
   findRecent(gateId?: string, limit = 100): Promise<DetectionEventRecord[]> {
-    return this.events.find({
+    return this.detections.find({
       where: gateId ? { gateId } : {},
       order: { timestampServer: 'DESC' },
       take: limit,
@@ -172,7 +172,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
    * missing from the timing.
    */
   findPending(): Promise<DetectionEventRecord[]> {
-    return this.events.find({
+    return this.detections.find({
       where: { processed: false },
       order: { timestampGate: 'ASC' },
     });
@@ -180,7 +180,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
 
   /** Unidentified passings waiting for a marshal, oldest first. */
   findAwaitingEntry(): Promise<DetectionEventRecord[]> {
-    return this.events.find({
+    return this.detections.find({
       where: { awaitingEntry: true },
       order: { timestampGate: 'ASC' },
     });
@@ -220,7 +220,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     record.processed = true;
     // The run the rules just wrote is the consequence; this records the
     // decision behind it.
-    await this.events.manager.transaction(async (manager) => {
+    await this.detections.manager.transaction(async (manager) => {
       await manager.save(DetectionEventRecord, record);
       await recordChange(manager, by, {
         action: ChangeAction.PASSING_ASSIGNED,
@@ -249,7 +249,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     gateIds: string[];
   }): Promise<void> {
     if (gateIds.length === 0) return;
-    const { affected } = await this.events.update(
+    const { affected } = await this.detections.update(
       { awaitingEntry: true, gateId: In(gateIds) },
       { awaitingEntry: false },
     );
@@ -274,7 +274,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       .map((a) => a.gateId);
     if (gateIds.length === 0) return [];
     const seenAt = new Map<string, number>();
-    for (const { entryId, timestampServer } of await this.events.find({
+    for (const { entryId, timestampServer } of await this.detections.find({
       where: { gateId: In(gateIds), entryId: Not(IsNull()) },
     })) {
       const at = timestampServer.getTime();
@@ -321,7 +321,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     const record = await this.findAwaitingOrThrow(eventId);
     const stageId = await this.stageIdOfAwaiting(eventId);
     record.awaitingEntry = false;
-    await this.events.manager.transaction(async (manager) => {
+    await this.detections.manager.transaction(async (manager) => {
       await manager.save(DetectionEventRecord, record);
       await recordChange(manager, by, {
         action: ChangeAction.PASSING_DISMISSED,
@@ -350,7 +350,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
   private async findAwaitingOrThrow(
     eventId: string,
   ): Promise<DetectionEventRecord> {
-    const record = await this.events.findOneBy({ eventId });
+    const record = await this.detections.findOneBy({ eventId });
     if (!record?.awaitingEntry) {
       throw new NotFoundException(
         apiError(
@@ -562,7 +562,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
     // someone walking through) has nothing to be timed against.
     const awaitingEntry = unidentified && !!assignment && !slotRun;
 
-    const record = this.events.create({
+    const record = this.detections.create({
       eventId: detection.eventId,
       gateId: detection.gateId,
       transponderId: transponderId ?? null,
@@ -578,7 +578,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
       processed: false,
     });
     try {
-      await this.events.insert(record);
+      await this.detections.insert(record);
     } catch (err) {
       // Two deliveries of one detection can both pass the check above when
       // they're handled concurrently; the primary key decides which one wins.
@@ -606,7 +606,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
    * `save()` would do exactly that, as it upserts on the primary key.
    */
   private async isDuplicate(eventId: string): Promise<boolean> {
-    if (!(await this.events.existsBy({ eventId }))) {
+    if (!(await this.detections.existsBy({ eventId }))) {
       return false;
     }
     this.logger.debug(`Ignoring redelivered detection ${eventId}`);
@@ -646,7 +646,7 @@ export class EventsService implements OnModuleInit, OnModuleDestroy {
         }
       }
       record.processed = true;
-      await this.events.save(record);
+      await this.detections.save(record);
       return true;
     } catch (err) {
       this.logger.error(

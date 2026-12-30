@@ -73,12 +73,12 @@ the public page reads: `/auth/session`, `/version`, `/time`, GET
 | `/stages/:id/timetable/delay` | POST `{ delayMs }` | Delay (`SLOT_SCHEDULE`): `delayMs` ≥ 1, never forward (400). Before activation the first start moves; while active, every slot run still ahead whose car hasn't left. Recorded with no entry. 409 `notTimetableStart`, `noFirstStart`, `stageNotActive` (closed) |
 | `/stages/:id/timetable/new-slot` | POST `{ entryId }` | New slot (`SLOT_SCHEDULE`, active stage): the car's slot run moves to the last slot + interval, never into a gap; a car with no run (withdrawn at activation, voided) gets one. Recorded. 409 `stageNotActive`, `notTimetableStart`, `slotAlreadyLeft` (it has a start passing, checked as the slot is written), `entryAlreadyStarting` (finished, or a run without a slot), `entryOutOfEvent` |
 | `/stage-runs/:id/dismiss-jump-start` | POST | sets `jumpStartDismissed`: the marshal gives no penalty, the mark stays. 409 `noJumpStart`. Needs `penalties` |
-| `/events` | GET | the 100 most recent detections; `?gateId=` for one gate's |
-| `/events/at-start?stageId=` | GET | entry ids waiting at the stage's start: a detection at one of its `stage_pre_start` gates after the car's last run on any stage (`event-model.md` "Pre-start gate"); empty without such a gate |
-| `/events/awaiting-entry` | GET | unassigned passings (no transponder, or one on several entries) at live gates, oldest first |
-| `/events/:eventId/assign` | POST `{ entryId }` | times the passing as that entry; 409 when the rules would do nothing (e.g. finish before start); at a pre-start gate on `SLOT_MANUAL` it triggers the countdown, 409 `entryAlreadyStarting` for a car already queued or on stage |
-| `/events/:eventId/dismiss` | POST | the passing was no car |
-| `/events/pending` | GET, `/retry` POST | detections whose rules threw; retried every 30s, POST forces it and returns `{ recovered }` |
+| `/detections` | GET | the 100 most recent detections; `?gateId=` for one gate's |
+| `/detections/at-start?stageId=` | GET | entry ids waiting at the stage's start: a detection at one of its `stage_pre_start` gates after the car's last run on any stage (`event-model.md` "Pre-start gate"); empty without such a gate |
+| `/detections/awaiting-entry` | GET | unassigned passings (no transponder, or one on several entries) at live gates, oldest first |
+| `/detections/:eventId/assign` | POST `{ entryId }` | times the passing as that entry; 409 when the rules would do nothing (e.g. finish before start); at a pre-start gate on `SLOT_MANUAL` it triggers the countdown, 409 `entryAlreadyStarting` for a car already queued or on stage |
+| `/detections/:eventId/dismiss` | POST | the passing was no car |
+| `/detections/pending` | GET, `/retry` POST | detections whose rules threw; retried every 30s, POST forces it and returns `{ recovered }` |
 | `/classification/overall` | GET | closed counted stages only (`Stage.scoring`), with notional times — see `event-model.md` |
 | `/classification/...` | `?classId=` | every endpoint below and above; repeat it to combine classes (entries in *all* of them). Positions and gaps within that group; 404 on an unknown class |
 | `/classification/stages/:stageId` | GET | ranked with gaps |

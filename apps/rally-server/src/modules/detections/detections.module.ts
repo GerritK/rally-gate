@@ -5,8 +5,8 @@ import { StagesModule } from '../stages/stages.module';
 import { EntriesModule } from '../entries/entries.module';
 import { StageRunsModule } from '../stage-runs/stage-runs.module';
 import { DetectionEventRecord } from './detection-event.entity';
-import { EventsController } from './events.controller';
-import { EventsService } from './events.service';
+import { DetectionsController } from './detections.controller';
+import { DetectionsService } from './detections.service';
 
 @Module({
   imports: [
@@ -16,7 +16,7 @@ import { EventsService } from './events.service';
     StageRunsModule,
     StagesModule,
   ],
-  controllers: [EventsController],
-  providers: [EventsService],
+  controllers: [DetectionsController],
+  providers: [DetectionsService],
 })
-export class EventsModule {}
+export class DetectionsModule {}

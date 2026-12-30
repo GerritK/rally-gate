@@ -1,4 +1,4 @@
-/** Only roles the rule engine (`EventsService.applyRules`) acts on: a role
+/** Only roles the rule engine (`DetectionsService.applyRules`) acts on: a role
  *  it ignores would be a gate assigned in the plan that silently times
  *  nothing. Add one together with its rule. */
 export enum GateRole {

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { DetectionEventRecord } from '../modules/events/detection-event.entity';
+import { DetectionEventRecord } from '../modules/detections/detection-event.entity';
 import { StageRun } from '../modules/stage-runs/stage-run.entity';
 import { StageSplit } from '../modules/stage-runs/stage-split.entity';
 

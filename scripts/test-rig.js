@@ -169,7 +169,7 @@ async function gate(gateId, wifi = link()) {
       return agent;
     },
     records: async () =>
-      (await call('GET', `/events?gateId=${gateId}`)).sort((a, b) =>
+      (await call('GET', `/detections?gateId=${gateId}`)).sort((a, b) =>
         a.eventId < b.eventId ? -1 : 1,
       ),
     /** What the gate still has on disk. */
@@ -344,7 +344,7 @@ const scenarios = {
       } finally {
         client.end(true);
       }
-      const records = await call('GET', '/events?gateId=LATE');
+      const records = await call('GET', '/detections?gateId=LATE');
       assert.deepEqual(
         records.map((r) => r.clockCorrectionMs),
         [0],
@@ -427,7 +427,7 @@ async function switchEvents() {
     await until('detections from both gates', async () => {
       const all = await Promise.all(
         gates.map((_, i) =>
-          call('GET', `/events?gateId=SWITCH_${i + 1}`, null, api),
+          call('GET', `/detections?gateId=SWITCH_${i + 1}`, null, api),
         ),
       );
       return all.every((records) => records.length >= 8);

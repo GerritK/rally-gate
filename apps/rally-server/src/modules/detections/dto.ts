@@ -6,7 +6,7 @@ export class AssignEntryDto {
   entryId: string;
 }
 
-export class RecentEventsQueryDto {
+export class RecentDetectionsQueryDto {
   /** One gate's detections, e.g. its detail page; otherwise every gate's. */
   @IsOptional()
   @IsString()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatClockTime } from '@rally-gate/ui';
-import type { DetectionEventRecord } from '../api/events';
+import type { DetectionEventRecord } from '../api/detections';
 
 defineProps<{
   passing: DetectionEventRecord;

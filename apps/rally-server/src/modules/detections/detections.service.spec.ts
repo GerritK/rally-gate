@@ -13,7 +13,7 @@ import { StageRunsService } from '../stage-runs/stage-runs.service';
 import { StagesService } from '../stages/stages.service';
 import { EntriesService } from '../entries/entries.service';
 import { DetectionEventRecord } from './detection-event.entity';
-import { AWAIT_START_MS, EventsService } from './events.service';
+import { AWAIT_START_MS, DetectionsService } from './detections.service';
 import { esp32Messages } from '../../common/esp32-messages';
 import { withFakeTransaction } from '../../common/fake-transaction';
 
@@ -45,7 +45,7 @@ function makeService(opts: {
     saved.push({ ...r });
     return Promise.resolve(r);
   };
-  const events = withFakeTransaction({
+  const detections = withFakeTransaction({
     create: jest
       .fn()
       .mockImplementation((r: DetectionEventRecord) => ({ ...r })),
@@ -103,8 +103,8 @@ function makeService(opts: {
   } as unknown as StagesService;
   const emitter = { emit: jest.fn() };
 
-  const service = new EventsService(
-    events as never,
+  const service = new DetectionsService(
+    detections as never,
     gatesService,
     gateAssignmentsService,
     entriesService,
@@ -114,7 +114,7 @@ function makeService(opts: {
   );
   return {
     service,
-    events,
+    detections,
     saved,
     startRun,
     finishRun,
@@ -140,7 +140,7 @@ function detection(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe('EventsService with an ESP32 gate', () => {
+describe('DetectionsService with an ESP32 gate', () => {
   afterEach(() => jest.useRealTimers());
 
   it('understands its detections, also one whose time is unknown', async () => {
@@ -172,7 +172,7 @@ describe('EventsService with an ESP32 gate', () => {
   });
 });
 
-describe('EventsService detection failures', () => {
+describe('DetectionsService detection failures', () => {
   it('ignores a detection for another gate than its topic', async () => {
     // The broker lets a gate publish under its own topic only.
     const { service, saved } = makeService({});
@@ -263,7 +263,7 @@ describe('EventsService detection failures', () => {
   );
 });
 
-describe('EventsService cars out of the event', () => {
+describe('DetectionsService cars out of the event', () => {
   it("stores a withdrawn car's passing as evidence without starting a run", async () => {
     const { service, saved, startRun } = makeService({
       entry: { ...ENTRY, startNumber: 7, status: EntryStatus.WITHDRAWN },
@@ -277,7 +277,7 @@ describe('EventsService cars out of the event', () => {
   });
 });
 
-describe('EventsService live detection payload', () => {
+describe('DetectionsService live detection payload', () => {
   // The live stream serialises the record when it is emitted; a payload sent
   // before the rules ran read as a rule failure on every gate page.
   function emittedDetection(emitter: { emit: jest.Mock }) {
@@ -313,10 +313,10 @@ describe('EventsService live detection payload', () => {
   });
 });
 
-describe('EventsService redelivered detections', () => {
+describe('DetectionsService redelivered detections', () => {
   // QoS 1 is at-least-once: a lost PUBACK makes the gate publish again.
   it('leaves an already stored detection untouched', async () => {
-    const { service, events, saved, startRun, emitter } = makeService({
+    const { service, detections, saved, startRun, emitter } = makeService({
       alreadyStored: true,
     });
 
@@ -325,16 +325,18 @@ describe('EventsService redelivered detections', () => {
     // A rewrite would re-measure the clock correction and un-assign a passing
     // a marshal already timed.
     expect(saved).toHaveLength(0);
-    expect(events.insert).not.toHaveBeenCalled();
+    expect(detections.insert).not.toHaveBeenCalled();
     expect(startRun).not.toHaveBeenCalled();
     expect(emitter.emit).not.toHaveBeenCalled();
   });
 
   it('drops the loser of two concurrent deliveries', async () => {
-    const { service, events, startRun } = makeService({
+    const { service, detections, startRun } = makeService({
       insert: jest.fn().mockRejectedValue(new Error('UNIQUE constraint')),
     });
-    events.existsBy.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    detections.existsBy
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
 
     await expect(service.handleMqttMessage(detection())).resolves.not.toThrow();
 
@@ -358,7 +360,7 @@ describe('EventsService redelivered detections', () => {
     const [{ options }] = Reflect.getMetadata(
       EVENT_LISTENER_METADATA,
       Object.getOwnPropertyDescriptor(
-        EventsService.prototype,
+        DetectionsService.prototype,
         'handleMqttMessage',
       )!.value as object,
     ) as { options: { suppressErrors?: boolean } }[];
@@ -367,7 +369,7 @@ describe('EventsService redelivered detections', () => {
   });
 });
 
-describe('EventsService finish or split before its start', () => {
+describe('DetectionsService finish or split before its start', () => {
   // A start gate off Wi-Fi replays its starts on reconnect, after the finish.
   const timedAt = new Date(TIMED_AT);
   const at = (role: GateRole) => ({ assignment: { stageId: 'SS1', role } });
@@ -379,7 +381,7 @@ describe('EventsService finish or split before its start', () => {
       .mockImplementation((_e: string, _s: string, finishTime: Date) =>
         Promise.resolve({ id: 'r1', finishTime }),
       );
-    const { service, events, saved } = makeService({
+    const { service, detections, saved } = makeService({
       ...at(GateRole.STAGE_FINISH),
       finishRun,
     });
@@ -387,7 +389,7 @@ describe('EventsService finish or split before its start', () => {
     await service.handleMqttMessage(detection());
     expect(saved.at(-1)).toMatchObject({ eventId: 'e1', processed: false });
 
-    events.find.mockResolvedValue([{ ...saved[0] }]);
+    detections.find.mockResolvedValue([{ ...saved[0] }]);
     await expect(service.reprocessPending()).resolves.toBe(1);
 
     expect(finishRun).toHaveBeenLastCalledWith('v1', 'SS1', timedAt);
@@ -402,7 +404,7 @@ describe('EventsService finish or split before its start', () => {
         (_e: string, _s: string, _g: string, _i: number, timestamp: Date) =>
           Promise.resolve({ id: 's1', timestamp }),
       );
-    const { service, events, saved } = makeService({
+    const { service, detections, saved } = makeService({
       ...at(GateRole.STAGE_SPLIT),
       recordSplit,
     });
@@ -410,7 +412,7 @@ describe('EventsService finish or split before its start', () => {
     await service.handleMqttMessage(detection());
     expect(saved.at(-1)).toMatchObject({ processed: false });
 
-    events.find.mockResolvedValue([{ ...saved[0] }]);
+    detections.find.mockResolvedValue([{ ...saved[0] }]);
     await expect(service.reprocessPending()).resolves.toBe(1);
 
     expect(recordSplit).toHaveBeenLastCalledWith('v1', 'SS1', 'G1', 0, timedAt);
@@ -418,15 +420,15 @@ describe('EventsService finish or split before its start', () => {
   });
 
   it('applies a finish once when the gate sends it again while it waits', async () => {
-    const { service, events, finishRun } = makeService(
+    const { service, detections, finishRun } = makeService(
       at(GateRole.STAGE_FINISH),
     );
 
     await service.handleMqttMessage(detection());
-    events.existsBy.mockResolvedValue(true);
+    detections.existsBy.mockResolvedValue(true);
     await service.handleMqttMessage(detection());
 
-    expect(events.insert).toHaveBeenCalledTimes(1);
+    expect(detections.insert).toHaveBeenCalledTimes(1);
     expect(finishRun).toHaveBeenCalledTimes(1);
   });
 
@@ -464,7 +466,7 @@ describe('EventsService finish or split before its start', () => {
   });
 });
 
-describe('EventsService detection payload validation', () => {
+describe('DetectionsService detection payload validation', () => {
   // MQTT is the one ingress the global ValidationPipe doesn't cover, on an
   // unauthenticated broker.
   it.each([
@@ -493,7 +495,7 @@ describe('EventsService detection payload validation', () => {
   });
 });
 
-describe('EventsService.reprocessPending', () => {
+describe('DetectionsService.reprocessPending', () => {
   const pendingRecord = {
     eventId: 'e1',
     gateId: 'G1',
@@ -549,7 +551,7 @@ describe('EventsService.reprocessPending', () => {
   });
 });
 
-describe('EventsService unidentified passings', () => {
+describe('DetectionsService unidentified passings', () => {
   const beam = { transponderId: undefined, source: 'beam' };
   const awaiting = {
     eventId: 'e1',
@@ -677,7 +679,7 @@ describe('EventsService unidentified passings', () => {
   });
 });
 
-describe('EventsService detections from a previous event', () => {
+describe('DetectionsService detections from a previous event', () => {
   const old = new Date(Date.now() - DETECTION_MAX_AGE_MS - 60_000);
 
   it('acknowledges a detection older than 24 h without storing it', async () => {
@@ -719,7 +721,7 @@ describe('EventsService detections from a previous event', () => {
   });
 });
 
-describe('EventsService raw payload', () => {
+describe('DetectionsService raw payload', () => {
   it('stores the payload as published, metadata included', async () => {
     // The ESP32 gate flags a passing it timed without a set clock; parsing
     // drops `metadata`, so only the stored payload keeps that evidence.

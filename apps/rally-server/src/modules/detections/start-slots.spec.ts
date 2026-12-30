@@ -19,7 +19,7 @@ import { StageRun } from '../stage-runs/stage-run.entity';
 import { StageSplit } from '../stage-runs/stage-split.entity';
 import { StageRunsService } from '../stage-runs/stage-runs.service';
 import { DetectionEventRecord } from './detection-event.entity';
-import { EventsService } from './events.service';
+import { DetectionsService } from './detections.service';
 
 /**
  * Every start path end to end, detection in, run out, against real sqlite:
@@ -45,7 +45,7 @@ describe('start paths', () => {
   };
   let roles: Record<string, GateRole>;
   let runs: StageRunsService;
-  let events: EventsService;
+  let detections: DetectionsService;
   let emitter: { emit: jest.Mock };
   let stageChanged: jest.Mock;
   let seq = 0;
@@ -103,7 +103,7 @@ describe('start paths', () => {
       settings as never,
       dataSource.getRepository(DidNotStart),
     );
-    events = new EventsService(
+    detections = new DetectionsService(
       dataSource.getRepository(DetectionEventRecord),
       {
         findOne: (id: string) =>
@@ -145,7 +145,7 @@ describe('start paths', () => {
     eventId = `e${++seq}`,
     metadata?: Record<string, unknown>,
   ): Promise<DetectionEventRecord> {
-    await events.handleMqttMessage({
+    await detections.handleMqttMessage({
       topic: `rally/gates/${gateId}/detections`,
       payload: Buffer.from(
         JSON.stringify({
@@ -526,7 +526,7 @@ describe('start paths', () => {
       );
       expect(late.processed).toBe(true);
       expect(await allRuns()).toHaveLength(0);
-      expect(await events.entriesAtStart('SS1')).toEqual(['v1']);
+      expect(await detections.entriesAtStart('SS1')).toEqual(['v1']);
     });
 
     it('triggers for a tap whose gate clock is unknown, whatever its timestamp says', async () => {
@@ -596,7 +596,7 @@ describe('start paths', () => {
       expect(await allRuns()).toHaveLength(0);
 
       const before = Date.now();
-      await events.assignEntry(beam.eventId, 'v1', 'device-1');
+      await detections.assignEntry(beam.eventId, 'v1', 'device-1');
       const [run] = await allRuns();
       expect(run.plannedStartTime!.getTime()).toBeGreaterThanOrEqual(
         before + DEFAULT_COUNTDOWN_MS,
@@ -612,7 +612,7 @@ describe('start paths', () => {
       const beam = await pass('PRE', new Date(), 0);
 
       await expect(
-        events.assignEntry(beam.eventId, 'v1', null),
+        detections.assignEntry(beam.eventId, 'v1', null),
       ).rejects.toThrow(ConflictException);
       const stored = await dataSource
         .getRepository(DetectionEventRecord)
@@ -633,19 +633,19 @@ describe('start paths', () => {
     });
 
     it('marks a car from its pre-start detection until it starts', async () => {
-      expect(await events.entriesAtStart('SS1')).toEqual([]);
+      expect(await detections.entriesAtStart('SS1')).toEqual([]);
       await pass('PRE', new Date(), 0, '111');
-      expect(await events.entriesAtStart('SS1')).toEqual(['v1']);
+      expect(await detections.entriesAtStart('SS1')).toEqual(['v1']);
 
       await pass('START', new Date(), 1_000, '111');
-      expect(await events.entriesAtStart('SS1')).toEqual([]);
+      expect(await detections.entriesAtStart('SS1')).toEqual([]);
     });
 
     it('counts an assigned beam passing', async () => {
       const beam = await pass('PRE', new Date(), 0);
-      expect(await events.entriesAtStart('SS1')).toEqual([]);
-      await events.assignEntry(beam.eventId, 'v2', null);
-      expect(await events.entriesAtStart('SS1')).toEqual(['v2']);
+      expect(await detections.entriesAtStart('SS1')).toEqual([]);
+      await detections.assignEntry(beam.eventId, 'v2', null);
+      expect(await detections.entriesAtStart('SS1')).toEqual(['v2']);
     });
 
     it('ignores a detection from before the end of the last run on any stage', async () => {
@@ -659,19 +659,19 @@ describe('start paths', () => {
         startTime: new Date(Date.now() + 1_000),
         finishTime: new Date(Date.now() + 60_000),
       });
-      expect(await events.entriesAtStart('SS1')).toEqual([]);
+      expect(await detections.entriesAtStart('SS1')).toEqual([]);
     });
 
     it('is nobody on a stage without a pre-start gate', async () => {
       await pass('PRE', new Date(), 0, '111');
       delete roles.PRE;
-      expect(await events.entriesAtStart('SS1')).toEqual([]);
+      expect(await detections.entriesAtStart('SS1')).toEqual([]);
     });
 
     it('shows a car counting down by its slot, not at the start', async () => {
       stage.startMode = StartMode.SLOT_MANUAL;
       await pass('PRE', new Date(), 0, '111');
-      expect(await events.entriesAtStart('SS1')).toEqual([]);
+      expect(await detections.entriesAtStart('SS1')).toEqual([]);
     });
   });
 
@@ -875,7 +875,7 @@ describe('start paths', () => {
 
     it('marks a car at the start before its slot is due', async () => {
       await pass('PRE', new Date(), 0, '111');
-      expect(await events.entriesAtStart('SS1')).toEqual(['v1']);
+      expect(await detections.entriesAtStart('SS1')).toEqual(['v1']);
     });
   });
 });

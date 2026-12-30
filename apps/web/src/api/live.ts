@@ -9,7 +9,7 @@ import { notifyError } from '@rally-gate/ui';
 import { onMounted, onUnmounted, ref } from 'vue';
 import { keepConnected } from '../live-connection';
 import { API_BASE } from './client';
-import type { DetectionEventRecord } from './events';
+import type { DetectionEventRecord } from './detections';
 import type { Gate } from './gates';
 import { applyRallyInfo, fetchRallyInfo, type RallyInfo } from './rally-info';
 import type { StageRun, StageSplit } from './stage-runs';
