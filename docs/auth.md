@@ -96,7 +96,8 @@ A login is a **device with a role**, not a person with a password.
   can block one or the whole invitation. Scanning again on a known device is
   the same device, so the list doesn't fill up.
 - Invitations and devices live in the **event database**: opening another
-  event logs every device out, and no old access survives into the next rally.
+  event logs every invited device out, and no old access survives into the next
+  rally. Only the organiser's password login stays (below).
   Closing and reopening the same event keeps them. A cookie belongs to the
   address it was set on, so a tablet logged in at home through
   `rally-server.local` stays logged in at the rally; through an IP only if the
@@ -122,14 +123,29 @@ A login is a **device with a role**, not a person with a password.
   the standalone laptop with no password at all.
 - **From elsewhere** (a server on a Pi, or a second laptop): one organiser password,
   hashed in `organiser.json` next to the event files, like `hardware.json`.
+- **A password login belongs to this server**, not to an event
+  (`PasswordLogins`): `organiser.json` holds the hash of its cookie, so it is
+  valid in the lobby, in every event and after a restart. Blocking it is kept
+  there too, and holds everywhere at once. It ends with Log out; changing the
+  password ends all of them but the one that changed it, resetting it ends all.
+  Blocking doesn't keep out someone who knows the password: change it.
+- **Each event has a `Device` row of its own for a password login** that was
+  used in it, with the same id but without the hash. It only names the login in
+  the History, on another computer too, and logs nobody in. The
+  number ("device 2") counts per event, since an event brought from another
+  server has that server's logins in it.
+- **One cookie, the last login counts.** The password in a marshal's browser
+  makes it the organiser, and an invitation scanned on the organiser's tablet
+  makes it that marshal and ends the password login, so a tablet handed over
+  keeps no organiser rights.
 - **In the lobby** (standalone, while no event is open,
-  `deployment-modes.md` "New / open event") devices and invitations don't
-  exist yet: the organiser only, by this computer or by the password, kept in
-  memory under its own cookie (`rally_gate_lobby`) so the device cookie still
-  works once its event is open again. Everyone else gets 503 `noEventOpen`.
-- **A password login belongs to its event** (a `Device` in the event
-  database): after closing it that device logs in
-  for the lobby, and again for the next event. The server machine itself never needs to.
+  `deployment-modes.md` "New / open event") invitations and their devices don't
+  exist: the organiser only, by this computer or by the password. Everyone else
+  gets 503 `noEventOpen`, a co-organiser with an invitation too.
+- **`organiser.json` is replaced in one step**, so a power cut leaves the old one
+  or the new one. A damaged one counts as no password: the server still starts,
+  its own browser is the organiser, and a server without a screen logs a new
+  setup link.
 - **First start:** while no password exists, the server logs a setup link as a
   terminal QR code (installer output, `journalctl`); scan it,
   set the password on the phone. The link works until a password is set. A
@@ -140,7 +156,8 @@ A login is a **device with a role**, not a person with a password.
 - **Forgotten password:** on a laptop, set a new one there. On a Pi,
   `rally-gate-reset-admin` over SSH prints a new setup QR, offline too: the
   installer's one-line script that runs the installed package's `reset-admin.js`
-  as the service user with the unit's `EVENTS_DIR`. In development it is
+  as the service user with the unit's `EVENTS_DIR`. The running server needs no
+  restart. In development it is
   `npm run reset-admin`. No email reset; the rally is offline.
 - A co-organiser gets an invitation with the Organiser role, so only one
   person ever knows the password.

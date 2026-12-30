@@ -14,14 +14,14 @@ import {
   type AuthSession,
   type Permission,
 } from '@rally-gate/shared';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
-import { IsNull, Repository } from 'typeorm';
+import { randomBytes, randomInt } from 'node:crypto';
+import { IsNull, Not, Repository } from 'typeorm';
 import { apiError } from '../../common/api-error';
 import { Device } from './device.entity';
 import { CreateInvitationDto } from './dto';
 import { Invitation } from './invitation.entity';
-import { LoginLimit } from './login-limit';
-import { passwordSet, printSetupLink, verifyPassword } from './organiser';
+import { passwordSet, printSetupLink, type PasswordLogin } from './organiser';
+import { hashToken, PasswordLogins } from './password-logins';
 
 /** Stored on every `ChangeRecord`; null is the server machine. */
 export const deviceOf = (principal: Principal) => principal.device?.id ?? null;
@@ -38,22 +38,18 @@ export interface Principal {
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
 
-const hashToken = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
-
 /** Typed codes come with spaces, dashes and lower case. */
 export const normaliseCode = (code: string) =>
   code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 @Injectable()
 export class AuthService implements OnApplicationBootstrap {
-  private readonly loginLimit = new LoginLimit();
-
   constructor(
     @InjectRepository(Invitation)
     private readonly invitations: Repository<Invitation>,
     @InjectRepository(Device)
     private readonly devices: Repository<Device>,
+    private readonly logins: PasswordLogins,
   ) {}
 
   onApplicationBootstrap() {
@@ -62,13 +58,18 @@ export class AuthService implements OnApplicationBootstrap {
 
   /** Null: an unknown, blocked or missing cookie. */
   async principalForToken(token: string): Promise<Principal | null> {
+    const login = this.logins.find(token);
+    if (login) {
+      return {
+        role: AccessRole.ORGANISER,
+        device: await this.deviceFor(login),
+        invitation: null,
+      };
+    }
     const device = await this.devices.findOneBy({
       tokenHash: hashToken(token),
     });
-    if (!device || device.blocked) return null;
-    if (!device.invitationId) {
-      return { role: AccessRole.ORGANISER, device, invitation: null };
-    }
+    if (!device?.invitationId || device.blocked) return null;
     const invitation = await this.invitations.findOneBy({
       id: device.invitationId,
     });
@@ -112,33 +113,36 @@ export class AuthService implements OnApplicationBootstrap {
     return { token, principal: { role: invitation.role, device, invitation } };
   }
 
-  /** `address`: the socket's, never a header (see `AuthGuard`). */
-  async login(
-    password: string,
-    address: string,
-  ): Promise<{ token: string; principal: Principal }> {
-    this.loginLimit.check(address);
-    if (!verifyPassword(password)) {
-      this.loginLimit.failed(address);
-      throw new UnauthorizedException(
-        apiError(ApiErrorCode.PASSWORD_WRONG, 'Wrong password'),
-      );
-    }
-    this.loginLimit.succeeded(address);
-    const { token, device } = await this.createDevice(null);
-    return {
-      token,
-      principal: { role: AccessRole.ORGANISER, device, invitation: null },
-    };
+  /**
+   * The password login's row in this event, made when it first shows up here.
+   * Numbered per event, as an event moved to another server brings its own.
+   */
+  private async deviceFor(login: PasswordLogin): Promise<Device> {
+    const { id } = login;
+    const known = await this.devices.findOneBy({ id });
+    if (known) return known;
+    // One statement: a page's first requests come in together.
+    await this.devices
+      .createQueryBuilder()
+      .insert()
+      .values({
+        id,
+        invitationId: null,
+        number: () =>
+          '(SELECT COUNT(*) + 1 FROM device WHERE invitationId IS NULL)',
+        tokenHash: null,
+        createdAt: new Date(login.createdAt),
+      })
+      .orIgnore()
+      .execute();
+    return this.devices.findOneByOrFail({ id });
   }
 
   private async createDevice(
-    invitationId: string | null,
+    invitationId: string,
   ): Promise<{ token: string; device: Device }> {
     const token = randomBytes(32).toString('base64url');
-    const number =
-      (await this.devices.countBy({ invitationId: invitationId ?? IsNull() })) +
-      1;
+    const number = (await this.devices.countBy({ invitationId })) + 1;
     const device = await this.devices.save(
       this.devices.create({
         invitationId,
@@ -191,19 +195,30 @@ export class AuthService implements OnApplicationBootstrap {
     return this.invitations.save(invitation);
   }
 
+  /** This event's invited devices and this server's password logins. */
   async listDevices(): Promise<AuthDevice[]> {
-    const devices = await this.devices.find({ order: { createdAt: 'ASC' } });
-    return devices.map((device) => ({
-      id: device.id,
-      invitationId: device.invitationId,
-      number: device.number,
-      blocked: device.blocked,
-      createdAt: device.createdAt.toISOString(),
-    }));
+    const devices = await this.devices.findBy({ invitationId: Not(IsNull()) });
+    for (const login of this.logins.list()) {
+      const device = await this.deviceFor(login);
+      devices.push({ ...device, blocked: login.blocked });
+    }
+    return devices
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .map((device) => ({
+        id: device.id,
+        invitationId: device.invitationId,
+        number: device.number,
+        blocked: device.blocked,
+        createdAt: device.createdAt.toISOString(),
+      }));
   }
 
   async setDeviceBlocked(id: string, blocked: boolean): Promise<void> {
-    const device = await this.devices.findOneBy({ id });
+    if (this.logins.setBlocked(id, blocked)) return;
+    const device = await this.devices.findOneBy({
+      id,
+      invitationId: Not(IsNull()),
+    });
     if (!device) {
       throw new NotFoundException(
         apiError(ApiErrorCode.DEVICE_NOT_FOUND, `No device ${id}`),

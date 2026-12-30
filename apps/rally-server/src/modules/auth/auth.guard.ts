@@ -14,11 +14,26 @@ import {
   PERMISSIONS,
   type Permission,
 } from '@rally-gate/shared';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { apiError } from '../../common/api-error';
 import { AuthService, type Principal } from './auth.service';
 
+/** One for invitations and password logins: the last login counts, so a tablet
+ *  handed to a marshal who scans an invitation is no organiser any more. */
 export const DEVICE_COOKIE = 'rally_gate_device';
+
+/**
+ * No expiry: a marshal logged out mid-stage is worse than the remaining
+ * risk. Strict, because `EventSource` can't send a header, so a cookie it is.
+ */
+export function setDeviceCookie(res: Response, token: string): void {
+  res.cookie(DEVICE_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 10 * 365 * 24 * 3600 * 1000,
+  });
+}
 
 const ROLES = 'roles';
 export const PUBLIC = 'public';

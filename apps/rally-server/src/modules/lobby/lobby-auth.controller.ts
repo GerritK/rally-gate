@@ -8,29 +8,31 @@ import {
   Req,
   Res,
   ServiceUnavailableException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { AccessRole, ApiErrorCode, type AuthSession } from '@rally-gate/shared';
 import type { Request, Response } from 'express';
 import { apiError } from '../../common/api-error';
-import { Public } from '../auth/auth.guard';
+import {
+  cookieValue,
+  DEVICE_COOKIE,
+  isLoopback,
+  Public,
+  setDeviceCookie,
+} from '../auth/auth.guard';
 import { LoginDto, SetupDto } from '../auth/dto';
-import { LoginLimit } from '../auth/login-limit';
 import {
   passwordSet,
   printSetupLink,
   setFirstPassword,
-  verifyPassword,
+  type PasswordLogin,
 } from '../auth/organiser';
-import { LOBBY_COOKIE, LobbyLogins } from './lobby.guard';
+import { PasswordLogins } from '../auth/password-logins';
 
 /** The lobby's stand-in for `AuthController`: the organiser only. */
 @Public()
 @Controller('auth')
 export class LobbyAuthController implements OnApplicationBootstrap {
-  private readonly loginLimit = new LoginLimit();
-
-  constructor(private readonly logins: LobbyLogins) {}
+  constructor(private readonly logins: PasswordLogins) {}
 
   onApplicationBootstrap() {
     return printSetupLink();
@@ -38,7 +40,9 @@ export class LobbyAuthController implements OnApplicationBootstrap {
 
   @Get('session')
   session(@Req() req: Request): AuthSession {
-    return this.sessionOf(this.logins.isOrganiser(req));
+    if (isLoopback(req)) return this.sessionOf(true);
+    const login = this.logins.find(cookieValue(req, DEVICE_COOKIE));
+    return this.sessionOf(!!login, login);
   }
 
   @Post('login')
@@ -48,27 +52,20 @@ export class LobbyAuthController implements OnApplicationBootstrap {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): AuthSession {
-    const address = req.socket.remoteAddress ?? '';
-    this.loginLimit.check(address);
-    if (!verifyPassword(body.password)) {
-      this.loginLimit.failed(address);
-      throw new UnauthorizedException(
-        apiError(ApiErrorCode.PASSWORD_WRONG, 'Wrong password'),
-      );
-    }
-    this.loginLimit.succeeded(address);
-    res.cookie(LOBBY_COOKIE, this.logins.create(), {
-      httpOnly: true,
-      sameSite: 'strict',
-      path: '/',
-    });
-    return this.sessionOf(true);
+    const token = this.logins.login(
+      body.password,
+      req.socket.remoteAddress ?? '',
+    );
+    this.logins.end(cookieValue(req, DEVICE_COOKIE));
+    setDeviceCookie(res, token);
+    return this.sessionOf(true, this.logins.find(token));
   }
 
   @Post('logout')
   @HttpCode(204)
-  logout(@Res({ passthrough: true }) res: Response) {
-    res.clearCookie(LOBBY_COOKIE, { path: '/' });
+  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    this.logins.end(cookieValue(req, DEVICE_COOKIE));
+    res.clearCookie(DEVICE_COOKIE, { path: '/' });
   }
 
   /** As in an event: the first password, from the setup link. */
@@ -86,10 +83,14 @@ export class LobbyAuthController implements OnApplicationBootstrap {
     );
   }
 
-  private sessionOf(organiser: boolean): AuthSession {
+  /** No number: those are the event's. */
+  private sessionOf(
+    organiser: boolean,
+    login: PasswordLogin | null = null,
+  ): AuthSession {
     return {
       role: organiser ? AccessRole.ORGANISER : null,
-      deviceId: null,
+      deviceId: login?.id ?? null,
       label: null,
       deviceNumber: null,
       stageIds: [],

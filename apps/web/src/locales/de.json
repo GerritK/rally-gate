@@ -831,6 +831,7 @@
     "setPassword": "Passwort setzen",
     "changePassword": "Passwort ändern",
     "newPassword": "Neues Passwort",
+    "passwordLogsOut": "Alle anderen Geräte, die mit dem alten Passwort angemeldet sind, werden abgemeldet.",
     "passwordMin": "Mindestens 8 Zeichen",
     "passwordSaved": "Passwort gespeichert",
     "organiserOnly": "Nur der Organisator kann den Zugang verwalten.",

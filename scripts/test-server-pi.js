@@ -189,6 +189,7 @@ async function main() {
     const event = { name: 'Eifel', date: '2026-01-01' };
     assert.equal(await phone('/event', event), 202);
     await running(INSTALLED, eifel);
+    assert.equal(await phone('/auth/devices'), 200);
     await addEntry(1);
   });
 
@@ -197,16 +198,18 @@ async function main() {
     await kill();
     await running(INSTALLED, eifel);
     await assertEntries();
+    assert.equal(await phone('/auth/devices'), 200); // still logged in
   });
 
   await step('update, back in the event', async () => {
     release(NEW);
     await toLobby();
-    // From a phone, with the password.
+    // The phone's login from before the event, no other.
+    assert.equal(await phone('/update'), 200);
+    const login = cookie;
     cookie = '';
     assert.equal(await phone('/update'), 503);
-    assert.equal(await phone('/auth/login', { password: 'first-one' }), 200);
-    assert.equal(await phone('/update'), 200);
+    cookie = login;
     await update(NEW);
     await running(NEW, eifel);
     await offersGates(NEW);
@@ -260,6 +263,7 @@ async function main() {
     ({ token } = setupLink(
       execFileSync('rally-gate-reset-admin', { encoding: 'utf8' }),
     ));
+    assert.equal(await phone('/auth/devices'), 401); // logged out with it
     assert.equal(await phone('/auth/login', { password: 'first-one' }), 401);
     assert.equal(
       await phone('/auth/setup', { token, password: 'second-one' }),
@@ -277,6 +281,7 @@ async function main() {
       assert.doesNotMatch(install(packages[version]), /setup=/);
       await running(runs, copy);
       await assertEntries();
+      assert.equal(await phone('/auth/devices'), 200); // still logged in
       assert.equal(await phone('/auth/login', { password: 'second-one' }), 200);
       const { body } = await api('/event');
       const files = body.events.map(({ file }) => file).sort();

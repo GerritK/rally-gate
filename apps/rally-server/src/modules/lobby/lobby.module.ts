@@ -2,12 +2,13 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AppController } from '../../app.controller';
+import { PasswordLogins } from '../auth/password-logins';
 import { DiscoveryModule } from '../discovery/discovery.module';
 import { EventFilesController } from '../event-files/event-files.controller';
 import { EventFilesService } from '../event-files/event-files.service';
 import { UpdatesModule } from '../updates/updates.module';
 import { LobbyAuthController } from './lobby-auth.controller';
-import { LobbyGuard, LobbyLogins } from './lobby.guard';
+import { LobbyGuard } from './lobby.guard';
 
 /**
  * What the server boots instead of `AppModule` while no event is open
@@ -21,7 +22,7 @@ import { LobbyGuard, LobbyLogins } from './lobby.guard';
   controllers: [AppController, LobbyAuthController, EventFilesController],
   providers: [
     EventFilesService,
-    LobbyLogins,
+    PasswordLogins,
     { provide: APP_GUARD, useClass: LobbyGuard },
   ],
 })

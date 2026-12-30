@@ -6,10 +6,15 @@ import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { Device } from './device.entity';
 import { Invitation } from './invitation.entity';
+import { PasswordLogins } from './password-logins';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Invitation, Device])],
   controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [
+    AuthService,
+    PasswordLogins,
+    { provide: APP_GUARD, useClass: AuthGuard },
+  ],
 })
 export class AuthModule {}

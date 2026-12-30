@@ -101,8 +101,8 @@ export async function switchEvent(
   location.assign(path);
 }
 
-/** Back to the start screen. A password login ends with the event, so
- *  elsewhere than on the server the next step is to log in. */
+/** Back to the start screen. An invited organiser's login stays behind with
+ *  the event, so there the next step is the password. */
 export async function closeEvent(name: string): Promise<void> {
   await postRequest('/event/close');
   await follow(null, t('events.closing', { name }));
@@ -116,7 +116,7 @@ export async function closeEvent(name: string): Promise<void> {
  */
 async function follow(file: string | null, text: string): Promise<void> {
   switching.value = text;
-  // Back, but without a login there any more.
+  // Back, but an invitation's login was the other event's.
   const loggedOut = file
     ? ApiErrorCode.LOGIN_REQUIRED
     : ApiErrorCode.NO_EVENT_OPEN;

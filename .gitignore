@@ -4,7 +4,7 @@ dist-standalone/
 dist-gates/
 *.sqlite
 *.sqlite-journal
-organiser.json
+organiser.json*
 gate-keys.json
 .env
 .env.local

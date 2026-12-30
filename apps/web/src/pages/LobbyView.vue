@@ -38,7 +38,7 @@ async function load() {
       return;
     }
   } catch (err) {
-    // A password login ends when an event opens, also if it is closed by now.
+    // The login has ended, e.g. the password was reset.
     if (
       !(err instanceof ApiError) ||
       (err.code !== ApiErrorCode.LOGIN_REQUIRED &&
