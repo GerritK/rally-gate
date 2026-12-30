@@ -36,6 +36,10 @@ jobs:
           || '["windows-latest", "ubuntu-latest", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     steps:
+      # As the Pi installers do: any connection the runner opens could take one.
+      - if: runner.os == 'Linux'
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=57430-57432,57439
+
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
